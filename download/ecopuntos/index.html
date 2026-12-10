@@ -35,6 +35,7 @@
         <a href="#" data-nav="mapa" class="active"><i class="fa-solid fa-map-location-dot"></i> Mapa</a>
         <a href="#" data-nav="cursos"><i class="fa-solid fa-graduation-cap"></i> Cursos</a>
         <a href="#" data-nav="mis-puntos" id="navMisPuntos" class="pro-only oculto"><i class="fa-solid fa-store"></i> Mis puntos</a>
+        <a href="#" data-nav="admin-cursos" id="navAdminCursos" class="admin-only oculto"><i class="fa-solid fa-user-gear"></i> Administrar cursos</a>
       </nav>
 
       <div class="nav-actions">
@@ -43,7 +44,7 @@
         </button>
         <button id="btnModo" class="btn btn-outline">
           <i class="fa-solid fa-user" id="btnModoIcono"></i>
-          <span id="btnModoTexto">Entrar como Pro</span>
+          <span id="btnModoTexto">Iniciar sesión</span>
         </button>
       </div>
     </div>
@@ -91,6 +92,20 @@
       <div class="grid-cursos" id="gridCursos"></div>
     </section>
 
+    <!-- ================= VISTA: ADMIN DE CURSOS (ADMINISTRADOR) ================= -->
+    <section id="vista-admin-cursos" class="vista">
+      <div class="pagina-cabecera">
+        <h1><i class="fa-solid fa-user-gear icono-rojo"></i> Administración de cursos</h1>
+        <p>Como administrador puedes crear, editar, destacar o eliminar los cursos de capacitación del modelo de negocio. Todo cambio se refleja al instante en la vista pública «Cursos».</p>
+      </div>
+      <div class="mis-puntos-acciones">
+        <button class="btn btn-amarillo" id="btnNuevoCurso"><i class="fa-solid fa-plus"></i> Nuevo curso</button>
+        <span class="nota"><i class="fa-solid fa-circle-info"></i> Los cursos se guardan en este navegador (prototipo demo).</span>
+      </div>
+      <div class="admin-kpis" id="adminCursosStats"></div>
+      <div class="admin-tabla-wrap" id="adminCursosLista"></div>
+    </section>
+
     <!-- ================= VISTA: MIS PUNTOS (PRO) ================= -->
     <section id="vista-mis-puntos" class="vista">
       <div class="pagina-cabecera">
@@ -120,7 +135,7 @@
         <span><strong>EcoPuntos Cuba</strong> · Prototipo demo con datos de ejemplo</span>
       </div>
       <div class="footer-links">
-        <span>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</span>
+        <span>Mapa: Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · © <a href="https://www.opentopomap.org/credits" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)</span>
         <span>Solineras · Servicentros · Biogás</span>
       </div>
     </div>
@@ -204,6 +219,118 @@
       <button class="modal-cerrar" data-cerrar-modal><i class="fa-solid fa-xmark"></i></button>
       <h2 class="modal-titulo" id="cobroTitulo">Registrar cobro</h2>
       <div id="cobroCuerpo"></div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: SELECCIÓN DE ROL ================= -->
+  <div class="modal-back oculto" id="modalRol">
+    <div class="modal modal-pequeno" role="dialog" aria-modal="true">
+      <button class="modal-cerrar" data-cerrar-modal><i class="fa-solid fa-xmark"></i></button>
+      <h2 class="modal-titulo"><i class="fa-solid fa-user-shield icono-azul"></i> Iniciar sesión</h2>
+      <p class="modal-sub">Elige el rol con el que quieres explorar el prototipo. Puedes cambiarlo en cualquier momento desde el mismo botón.</p>
+      <div class="rol-opciones">
+        <button class="rol-op" data-rol="publico">
+          <span class="rol-ic"><i class="fa-solid fa-user"></i></span>
+          <span class="rol-info"><strong>Usuario público</strong><span>Consulta el mapa y los cursos publicados</span></span>
+          <span class="rol-estado">Sesión activa</span>
+        </button>
+        <button class="rol-op" data-rol="pro">
+          <span class="rol-ic"><i class="fa-solid fa-id-card-clip"></i></span>
+          <span class="rol-info"><strong>Usuario Pro · EcoEnergía S.A.</strong><span>Publica y gestiona sus propios puntos de energía</span></span>
+          <span class="rol-estado">Sesión activa</span>
+        </button>
+        <button class="rol-op" data-rol="admin">
+          <span class="rol-ic"><i class="fa-solid fa-user-gear"></i></span>
+          <span class="rol-info"><strong>Administrador · Equipo EcoPuntos</strong><span>Configura el catálogo de cursos de capacitación</span></span>
+          <span class="rol-estado">Sesión activa</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: ADMIN — CREAR / EDITAR CURSO ================= -->
+  <div class="modal-back oculto" id="modalCurso">
+    <div class="modal modal-grande" role="dialog" aria-modal="true">
+      <button class="modal-cerrar" data-cerrar-modal><i class="fa-solid fa-xmark"></i></button>
+      <h2 class="modal-titulo" id="cursoFormTitulo">Nuevo curso</h2>
+      <p class="modal-sub">Configura la información del curso que verán los usuarios en la vista pública «Cursos».</p>
+
+      <form id="formCurso" class="form-grid">
+        <div class="campo campo-completo">
+          <label for="cTitulo">Título del curso *</label>
+          <input type="text" id="cTitulo" placeholder="Ej.: Solineras: implementación del modelo de negocio" />
+        </div>
+        <div class="campo">
+          <label for="cTipo">Categoría</label>
+          <select id="cTipo">
+            <option value="solar">Solar</option>
+            <option value="combustible">Combustible</option>
+            <option value="biogas">Biogás</option>
+            <option value="gestion" selected>Gestión</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="cModalidad">Modalidad</label>
+          <select id="cModalidad">
+            <option>Presencial</option>
+            <option>Virtual</option>
+            <option>Híbrida</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="cNivel">Nivel</label>
+          <select id="cNivel">
+            <option>Básico</option>
+            <option>Intermedio</option>
+            <option>Avanzado</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="cDuracion">Duración (horas) *</label>
+          <input type="number" id="cDuracion" min="1" value="8" />
+        </div>
+        <div class="campo">
+          <label for="cInicio">Fecha de inicio</label>
+          <input type="text" id="cInicio" placeholder="Ej.: 10 de febrero" />
+        </div>
+        <div class="campo">
+          <label for="cPrecio">Precio (CUP, 0 = gratuito)</label>
+          <input type="number" id="cPrecio" min="0" step="50" value="900" />
+        </div>
+        <div class="campo">
+          <label for="cCupos">Cupos disponibles</label>
+          <input type="number" id="cCupos" min="1" value="30" />
+        </div>
+        <div class="campo">
+          <label for="cInscritos">Inscritos actuales</label>
+          <input type="number" id="cInscritos" min="0" value="0" />
+        </div>
+        <div class="campo campo-completo">
+          <label for="cDocente">Docente</label>
+          <input type="text" id="cDocente" placeholder="Ej.: Ing. Yusmel Rodríguez (EcoEnergía S.A.)" />
+        </div>
+        <div class="campo campo-completo">
+          <label for="cDescripcion">Descripción *</label>
+          <textarea id="cDescripcion" rows="2" placeholder="Qué aprenderá el participante y para qué le sirve…"></textarea>
+        </div>
+        <div class="campo campo-completo">
+          <label class="check-inline" for="cDestacado">
+            <input type="checkbox" id="cDestacado" />
+            <span><i class="fa-solid fa-star icono-amarillo"></i> Mostrar el curso como «Destacado»</span>
+          </label>
+        </div>
+        <div class="campo campo-completo">
+          <label>Temario (módulos del curso)</label>
+          <div id="temarioEditor" class="temario-editor"></div>
+          <div>
+            <button type="button" class="btn btn-outline btn-mini" id="btnAgregarModulo"><i class="fa-solid fa-plus"></i> Añadir módulo</button>
+          </div>
+        </div>
+        <div class="form-acciones campo-completo">
+          <button type="button" class="btn btn-outline" data-cerrar-modal>Cancelar</button>
+          <button type="submit" class="btn btn-azul" id="cursoFormEnviar"><i class="fa-solid fa-floppy-disk"></i> Guardar curso</button>
+        </div>
+      </form>
     </div>
   </div>
 

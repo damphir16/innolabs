@@ -44,7 +44,11 @@ const state = {
   vistaAnterior: null,
   vistaActual: 'mapa',
   inscritos: {},
-  customPoints: []
+  customPoints: [],
+  customCursos: [],
+  cursosEditados: {},
+  cursosEliminados: [],
+  capaBase: 'esri'
 };
 
 function persistir() {
@@ -52,7 +56,11 @@ function persistir() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       modo: state.modo,
       inscritos: state.inscritos,
-      customPoints: state.customPoints
+      customPoints: state.customPoints,
+      customCursos: state.customCursos,
+      cursosEditados: state.cursosEditados,
+      cursosEliminados: state.cursosEliminados,
+      capaBase: state.capaBase
     }));
   } catch (e) { /* modo incógnito: se ignora */ }
 }
@@ -61,9 +69,13 @@ function cargarEstado() {
   try {
     const crudo = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (!crudo) return;
-    state.modo = crudo.modo === 'pro' ? 'pro' : 'publico';
+    state.modo = ['publico', 'pro', 'admin'].includes(crudo.modo) ? crudo.modo : 'publico';
     state.inscritos = crudo.inscritos || {};
     state.customPoints = Array.isArray(crudo.customPoints) ? crudo.customPoints : [];
+    state.customCursos = Array.isArray(crudo.customCursos) ? crudo.customCursos : [];
+    state.cursosEditados = (crudo.cursosEditados && typeof crudo.cursosEditados === 'object') ? crudo.cursosEditados : {};
+    state.cursosEliminados = Array.isArray(crudo.cursosEliminados) ? crudo.cursosEliminados : [];
+    state.capaBase = typeof crudo.capaBase === 'string' ? crudo.capaBase : 'esri';
   } catch (e) { /* datos corruptos: se ignoran */ }
 }
 
@@ -146,11 +158,12 @@ function asegurarDemo(p) {
 /* ------------------------------ DOM -------------------------------- */
 
 const $ = (sel) => document.querySelector(sel);
-const vistas = { mapa: '#vista-mapa', cursos: '#vista-cursos', 'mis-puntos': '#vista-mis-puntos', gestion: '#vista-gestion' };
+const vistas = { mapa: '#vista-mapa', cursos: '#vista-cursos', 'mis-puntos': '#vista-mis-puntos', gestion: '#vista-gestion', 'admin-cursos': '#vista-admin-cursos' };
 
 function showView(nombre) {
   if (nombre === 'mis-puntos' && state.modo !== 'pro') nombre = 'mapa';
   if (nombre === 'gestion' && state.modo !== 'pro') nombre = 'mapa';
+  if (nombre === 'admin-cursos' && state.modo !== 'admin') nombre = 'mapa';
   if (state.vistaActual !== nombre) state.vistaAnterior = state.vistaActual;
   state.vistaActual = nombre;
 
@@ -166,6 +179,7 @@ function showView(nombre) {
   if (nombre === 'mapa' && mapa) setTimeout(() => mapa.invalidateSize(), 60);
   if (nombre === 'mis-puntos') renderMisPuntos();
   if (nombre === 'cursos') renderCursos();
+  if (nombre === 'admin-cursos') renderAdminCursos();
 }
 
 /* ----------------------------- Toasts ------------------------------ */
@@ -202,37 +216,67 @@ document.querySelectorAll('.modal-back').forEach((back) => {
   back.addEventListener('click', (e) => { if (e.target === back) back.classList.add('oculto'); });
 });
 
-/* --------------------------- Modo Pro ------------------------------ */
+/* ------------------------ Sesión / roles --------------------------- */
 
-function aplicarModoPro() {
+const USUARIOS = { pro: USUARIO_PRO, admin: USUARIO_ADMIN };
+const ETIQUETA_ROL = { publico: 'Usuario público', pro: 'Usuario Pro', admin: 'Administrador' };
+
+function nombreSesion() {
+  return state.modo === 'pro' ? USUARIO_PRO.nombre
+    : state.modo === 'admin' ? USUARIO_ADMIN.nombre
+    : null;
+}
+
+function aplicarSesion() {
   const pro = state.modo === 'pro';
+  const admin = state.modo === 'admin';
   document.querySelectorAll('.pro-only').forEach((el) => el.classList.toggle('oculto', !pro));
-  $('#btnModoTexto').textContent = pro ? USUARIO_PRO.nombre : 'Entrar como Pro';
-  $('#btnModoIcono').className = pro ? 'fa-solid fa-id-card-clip' : 'fa-solid fa-user';
+  document.querySelectorAll('.admin-only').forEach((el) => el.classList.toggle('oculto', !admin));
+  $('#btnModoTexto').textContent = nombreSesion() || 'Iniciar sesión';
+  $('#btnModoIcono').className = pro ? 'fa-solid fa-id-card-clip'
+    : admin ? 'fa-solid fa-user-gear' : 'fa-solid fa-user';
   $('#nombrePro').textContent = USUARIO_PRO.nombre;
   const btn = $('#btnModo');
   btn.classList.toggle('btn-rojo', pro);
-  btn.classList.toggle('btn-outline', !pro);
+  btn.classList.toggle('btn-azul', admin);
+  btn.classList.toggle('btn-outline', !pro && !admin);
 }
 
-function alternarModo() {
-  if (state.modo === 'publico') {
-    state.modo = 'pro';
-    aplicarModoPro();
-    renderLista();
-    refrescarMarcadores();
+function abrirModalRol() {
+  document.querySelectorAll('#modalRol .rol-op').forEach((b) => {
+    b.classList.toggle('activo', b.dataset.rol === state.modo);
+  });
+  abrirModal('#modalRol');
+}
+
+function establecerRol(rol) {
+  cerrarModal('#modalRol');
+  if (!['publico', 'pro', 'admin'].includes(rol)) return;
+  if (rol === state.modo) {
+    toast(`Ya estás en sesión como ${ETIQUETA_ROL[rol]}`);
+    return;
+  }
+  state.modo = rol;
+  aplicarSesion();
+  renderLista();
+  refrescarMarcadores();
+  if (rol === 'pro') {
     toast(`Sesión iniciada como ${USUARIO_PRO.nombre}`, 'amarillo');
     showView('mis-puntos');
+  } else if (rol === 'admin') {
+    toast(`Sesión iniciada como ${USUARIO_ADMIN.nombre}`, 'amarillo');
+    showView('admin-cursos');
   } else {
-    state.modo = 'publico';
-    aplicarModoPro();
-    renderLista();
-    refrescarMarcadores();
     toast('Volviste al modo usuario público');
     showView('mapa');
   }
   persistir();
 }
+
+$('#modalRol').addEventListener('click', (e) => {
+  const opcion = e.target.closest('[data-rol]');
+  if (opcion) establecerRol(opcion.dataset.rol);
+});
 
 /* ------------------------ Estadísticas hero ------------------------ */
 
@@ -297,25 +341,101 @@ $('#inputBuscar').addEventListener('input', (e) => {
 
 let mapa = null;
 let capaMarcadores = null;
+let capasBase = {};
+let capaBaseActiva = null;
+let erroresTiles = 0;
+let cambiandoCapa = false;
 const marcadoresPorId = {};
 const miniMapa = { mapa: null, marcador: null, coords: null };
+
+/* Capas base con mosaicos reales y sin clave de API. Esri ArcGIS Online y
+   OpenTopoMap funcionan en pruebas locales; los servidores de OpenStreetMap
+   responden 403 cuando detectan un uso fuera de su política de mosaicos y
+   CARTO exige hoy una clave de API. */
+const CAPAS_BASE = {
+  esri: {
+    nombre: 'Calles (Esri)',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+    maxZoom: 19,
+    atribucion: 'Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS'
+  },
+  sat: {
+    nombre: 'Satélite (Esri)',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    maxZoom: 19,
+    atribucion: 'Imágenes &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics'
+  },
+  topo: {
+    nombre: 'Topográfico (OpenTopoMap)',
+    url: 'https://tile.opentopomap.org/{z}/{x}/{y}.png',
+    maxZoom: 17,
+    atribucion: '&copy; <a href="https://www.opentopomap.org/credits">OpenTopoMap</a> (CC-BY-SA) &middot; &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  },
+  osm: {
+    nombre: 'OpenStreetMap clásico',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    maxZoom: 19,
+    atribucion: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }
+};
 
 function initMapa() {
   if (typeof L === 'undefined') {
     $('#mapa').innerHTML = '<div style="padding:40px;text-align:center;color:#5B6B84;font-family:Inter">' +
-      '<i class="fa-solid fa-wifi" style="font-size:28px"></i><p style="margin-top:10px">El mapa real (OpenStreetMap) requiere conexión a internet.</p></div>';
+      '<i class="fa-solid fa-wifi" style="font-size:28px"></i><p style="margin-top:10px">El mapa real requiere conexión a internet.</p></div>';
     return;
   }
 
   mapa = L.map('mapa', { scrollWheelZoom: true }).setView([21.52, -79.02], 6.3);
 
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 18,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-  }).addTo(mapa);
+  capasBase = {};
+  Object.entries(CAPAS_BASE).forEach(([clave, conf]) => {
+    const capa = L.tileLayer(conf.url, {
+      maxZoom: conf.maxZoom,
+      attribution: conf.atribucion,
+      subdomains: conf.subdominios || 'abc'
+    });
+    capa.__clave = clave;
+    capa.on('tileerror', () => manejarErrorTiles());
+    capasBase[clave] = capa;
+  });
+
+  const inicial = capasBase[state.capaBase] ? state.capaBase : 'esri';
+  capaBaseActiva = capasBase[inicial];
+  capaBaseActiva.addTo(mapa);
+
+  mapa.on('baselayerchange', (e) => {
+    if (e.layer && e.layer.__clave) {
+      capaBaseActiva = e.layer;
+      state.capaBase = e.layer.__clave;
+      erroresTiles = 0;
+      persistir();
+    }
+  });
+
+  const capasParaControl = {};
+  Object.keys(capasBase).forEach((k) => { capasParaControl[CAPAS_BASE[k].nombre] = capasBase[k]; });
+  L.control.layers(capasParaControl, null, { position: 'topright', collapsed: true }).addTo(mapa);
 
   capaMarcadores = L.layerGroup().addTo(mapa);
   refrescarMarcadores();
+}
+
+function manejarErrorTiles() {
+  if (cambiandoCapa || !mapa || !capaBaseActiva) return;
+  erroresTiles++;
+  if (erroresTiles < 6) return;
+  erroresTiles = 0;
+  const actual = capaBaseActiva.__clave;
+  const alternativa = actual === 'esri' ? 'osm' : 'esri';
+  cambiandoCapa = true;
+  mapa.removeLayer(capaBaseActiva);
+  capaBaseActiva = capasBase[alternativa];
+  capaBaseActiva.addTo(mapa);
+  state.capaBase = alternativa;
+  persistir();
+  toast('El proveedor de mapas bloqueó las imágenes (403): cambiamos a un servidor alternativo. También puedes elegir otro mapa desde el control de capas.', 'rojo');
+  setTimeout(() => { cambiandoCapa = false; }, 1500);
 }
 
 function popupHtml(p) {
@@ -985,9 +1105,9 @@ function initMiniMapa() {
   if (typeof L === 'undefined') return;
   if (!miniMapa.mapa) {
     miniMapa.mapa = L.map('miniMapa', { scrollWheelZoom: false }).setView(PROVINCIAS[0].coords, 9);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 18,
-      attribution: '&copy; OpenStreetMap contributors'
+      attribution: 'Tiles &copy; <a href="https://www.esri.com">Esri</a> &mdash; Source: Esri, DeLorme, NAVTEQ, USGS'
     }).addTo(miniMapa.mapa);
     miniMapa.mapa.on('click', (e) => colocarMarcadorMini([e.latlng.lat, e.latlng.lng]));
   }
@@ -1105,6 +1225,15 @@ $('#formAnadir').addEventListener('submit', (e) => {
 
 /* ----------------------------- Cursos ------------------------------ */
 
+/* Lista efectiva de cursos: base del prototipo + creaciones/ediciones/
+   eliminaciones hechas por el administrador. */
+function cursosEfectivos() {
+  const base = CURSOS
+    .filter((c) => !state.cursosEliminados.includes(c.id))
+    .map((c) => (state.cursosEditados[c.id] ? { ...c, ...state.cursosEditados[c.id] } : c));
+  return [...base, ...state.customCursos];
+}
+
 function renderChipsCursos() {
   const defs = [
     ['todos', 'fa-layer-group', 'Todos'],
@@ -1129,7 +1258,7 @@ $('#chipsCursos').addEventListener('click', (e) => {
 });
 
 function renderCursos() {
-  const lista = CURSOS.filter((c) => state.filtroCursos === 'todos' || c.tipo === state.filtroCursos);
+  const lista = cursosEfectivos().filter((c) => state.filtroCursos === 'todos' || c.tipo === state.filtroCursos);
 
   if (!lista.length) {
     $('#gridCursos').innerHTML = '<div class="empty-state"><i class="fa-solid fa-graduation-cap"></i><h3>Sin cursos</h3><p>No hay cursos en esta categoría por ahora.</p></div>';
@@ -1199,13 +1328,247 @@ document.addEventListener('click', (e) => {
   }
   const btnInscribir = e.target.closest('[data-inscribir]');
   if (btnInscribir) {
-    const curso = CURSOS.find((c) => c.id === btnInscribir.dataset.inscribir);
+    const curso = cursosEfectivos().find((c) => c.id === btnInscribir.dataset.inscribir);
     if (!curso) return;
     state.inscritos[curso.id] = true;
     persistir();
     renderCursos();
     toast(`Inscripción confirmada: «${curso.titulo}»`, 'amarillo');
   }
+});
+
+/* ------------------- Administración de cursos ---------------------- */
+
+let cursoEditandoId = null;
+const confirmaEliminar = {};
+
+function renderAdminCursos() {
+  const cursos = cursosEfectivos();
+  const totalInscritos = cursos.reduce((a, c) => a + (c.inscritos || 0), 0);
+  const totalCupos = cursos.reduce((a, c) => a + (c.cupos || 0), 0);
+  const categorias = new Set(cursos.map((c) => c.tipo));
+
+  $('#adminCursosStats').innerHTML = `
+    ${kpiCard('amarillo', 'fa-graduation-cap', cursos.length, 'Cursos publicados')}
+    ${kpiCard('azul', 'fa-layer-group', categorias.size, 'Categorías con contenido')}
+    ${kpiCard('tinta', 'fa-users', fmtNum(totalInscritos), 'Inscripciones totales')}
+    ${kpiCard('rojo', 'fa-chair', fmtNum(totalCupos), 'Plazas ofertadas')}
+  `;
+
+  if (!cursos.length) {
+    $('#adminCursosLista').innerHTML = `
+      <div class="empty-state">
+        <i class="fa-solid fa-graduation-cap"></i>
+        <h3>No hay cursos configurados</h3>
+        <p>Usa el botón <strong>Nuevo curso</strong> para publicar el primero. Aparecerá al instante en la vista pública «Cursos».</p>
+      </div>`;
+    return;
+  }
+
+  const filas = cursos.map((c) => {
+    const ct = CURSO_TIPOS[c.tipo] || CURSO_TIPOS.gestion;
+    const ocupacion = c.cupos ? Math.min(100, Math.round((c.inscritos || 0) / c.cupos * 100)) : 0;
+    const esNuevo = String(c.id).startsWith('cur-usr');
+    return `
+      <tr>
+        <td>
+          <strong>${esc(c.titulo)}</strong>
+          <div class="admin-curso-sub"><i class="fa-solid fa-chalkboard-user"></i> ${esc(c.docente || '—')}${esNuevo ? ' · <span class="pill-estado activo">creado por el admin</span>' : ''}</div>
+        </td>
+        <td><span class="badge-curso" style="background:${ct.color}1c;color:${ct.color === '#F5A800' ? '#8A5D00' : ct.color}"><i class="fa-solid ${ct.icono}"></i> ${ct.label}</span></td>
+        <td>${esc(c.modalidad)}<div class="admin-curso-sub">Nivel ${esc(c.nivel)}</div></td>
+        <td class="num">${c.duracion} h</td>
+        <td>${esc(c.inicio)}</td>
+        <td class="num">${c.precio === 0 ? '<span class="pill-estado activo">Gratis</span>' : fmtCUP(c.precio)}</td>
+        <td style="min-width:110px">
+          <div class="admin-ocupacion"><span>${c.inscritos}/${c.cupos}</span><span>${ocupacion}%</span></div>
+          <div class="progress"><div class="progress-bar" style="width:${ocupacion}%"></div></div>
+        </td>
+        <td>${c.destacado ? '<i class="fa-solid fa-star icono-amarillo"></i>' : '<i class="fa-regular fa-star" style="color:var(--gris-suave)"></i>'}</td>
+        <td>
+          <div class="acciones-cell">
+            <button class="btn btn-azul btn-mini" onclick="__app.editarCurso('${c.id}')"><i class="fa-solid fa-pen"></i> Editar</button>
+            <button class="btn btn-outline btn-mini" title="${c.destacado ? 'Quitar destacado' : 'Marcar como destacado'}" onclick="__app.alternarDestacado('${c.id}')"><i class="fa-${c.destacado ? 'solid fa-star icono-amarillo' : 'regular fa-star'}"></i></button>
+            <button class="btn btn-outline btn-mini admin-borrar" title="Eliminar curso" onclick="__app.eliminarCurso('${c.id}', this)"><i class="fa-solid fa-trash-can"></i></button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  $('#adminCursosLista').innerHTML = `
+    <div class="panel">
+      <div class="panel-titulo">
+        <h3><i class="fa-solid fa-list-check icono-azul"></i> Catálogo de cursos</h3>
+        <span class="nota">${cursos.length} cursos · los cambios se reflejan al instante en la vista pública</span>
+      </div>
+      <div class="tabla-scroll">
+        <table class="tabla">
+          <thead><tr><th>Curso</th><th>Categoría</th><th>Modalidad</th><th>Duración</th><th>Inicio</th><th>Precio</th><th>Ocupación</th><th>Destacado</th><th>Acciones</th></tr></thead>
+          <tbody>${filas}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function guardarCurso(id, datos) {
+  const idx = state.customCursos.findIndex((c) => c.id === id);
+  if (idx >= 0) {
+    state.customCursos[idx] = { ...state.customCursos[idx], ...datos };
+  } else {
+    state.cursosEditados[id] = { ...(state.cursosEditados[id] || {}), ...datos };
+  }
+  persistir();
+}
+
+function restaurarBoton(btnEl) {
+  if (btnEl && btnEl.dataset.original) {
+    btnEl.innerHTML = btnEl.dataset.original;
+    btnEl.classList.remove('btn-rojo');
+  }
+}
+
+function eliminarCurso(id, btnEl) {
+  if (!confirmaEliminar[id]) {
+    confirmaEliminar[id] = setTimeout(() => {
+      delete confirmaEliminar[id];
+      restaurarBoton(btnEl);
+    }, 4000);
+    if (btnEl) {
+      btnEl.dataset.original = btnEl.innerHTML;
+      btnEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> ¿Seguro?';
+      btnEl.classList.add('btn-rojo');
+    }
+    toast('Pulsa de nuevo para confirmar la eliminación del curso', 'rojo');
+    return;
+  }
+  clearTimeout(confirmaEliminar[id]);
+  delete confirmaEliminar[id];
+  const curso = cursosEfectivos().find((c) => c.id === id);
+  if (!curso) return;
+  if (state.customCursos.some((c) => c.id === id)) {
+    state.customCursos = state.customCursos.filter((c) => c.id !== id);
+  } else {
+    state.cursosEliminados.push(id);
+    delete state.cursosEditados[id];
+  }
+  persistir();
+  renderAdminCursos();
+  renderCursos();
+  toast(`Curso eliminado: «${curso.titulo}»`);
+}
+
+function alternarDestacado(id) {
+  const curso = cursosEfectivos().find((c) => c.id === id);
+  if (!curso) return;
+  const nuevoEstado = !curso.destacado;
+  guardarCurso(id, { destacado: nuevoEstado });
+  renderAdminCursos();
+  renderCursos();
+  toast(nuevoEstado ? `«${curso.titulo}» marcado como destacado` : `«${curso.titulo}» ya no es destacado`, 'amarillo');
+}
+
+/* --- Formulario crear / editar curso --- */
+
+function filaModulo(valor) {
+  return `
+    <div class="temario-fila">
+      <span class="temario-num"></span>
+      <input type="text" class="temario-input" value="${esc(valor)}" placeholder="Describe el módulo…" />
+      <button type="button" class="temario-borrar" title="Quitar módulo" onclick="__app.quitarFilaModulo(this)"><i class="fa-solid fa-trash-can"></i></button>
+    </div>
+  `;
+}
+
+function agregarFilaModulo(valor = '') {
+  $('#temarioEditor').insertAdjacentHTML('beforeend', filaModulo(valor));
+  if (valor === '') {
+    const inputs = document.querySelectorAll('#temarioEditor .temario-input');
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  }
+}
+
+function abrirCursoForm(curso) {
+  cursoEditandoId = curso ? curso.id : null;
+  $('#cursoFormTitulo').innerHTML = curso
+    ? '<i class="fa-solid fa-pen-to-square icono-azul"></i> Editar curso'
+    : '<i class="fa-solid fa-plus icono-amarillo"></i> Nuevo curso';
+  $('#cursoFormEnviar').innerHTML = curso
+    ? '<i class="fa-solid fa-floppy-disk"></i> Guardar cambios'
+    : '<i class="fa-solid fa-paper-plane"></i> Crear curso';
+  const c = curso || {};
+  $('#cTitulo').value = c.titulo || '';
+  $('#cTipo').value = c.tipo || 'gestion';
+  $('#cModalidad').value = c.modalidad || 'Presencial';
+  $('#cNivel').value = c.nivel || 'Básico';
+  $('#cDuracion').value = c.duracion != null ? c.duracion : 8;
+  $('#cInicio').value = c.inicio || '';
+  $('#cPrecio').value = c.precio != null ? c.precio : 900;
+  $('#cCupos').value = c.cupos != null ? c.cupos : 30;
+  $('#cInscritos').value = c.inscritos != null ? c.inscritos : 0;
+  $('#cDocente').value = c.docente || '';
+  $('#cDescripcion').value = c.descripcion || '';
+  $('#cDestacado').checked = !!c.destacado;
+  $('#temarioEditor').innerHTML = '';
+  const temario = c.temario && c.temario.length ? c.temario : [''];
+  temario.forEach((m) => agregarFilaModulo(m));
+  abrirModal('#modalCurso');
+  setTimeout(() => $('#cTitulo').focus(), 80);
+}
+
+function editarCurso(id) {
+  const curso = cursosEfectivos().find((c) => c.id === id);
+  if (curso) abrirCursoForm(curso);
+}
+
+$('#btnNuevoCurso').addEventListener('click', () => abrirCursoForm(null));
+$('#btnAgregarModulo').addEventListener('click', () => agregarFilaModulo());
+
+$('#formCurso').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const titulo = $('#cTitulo').value.trim();
+  const descripcion = $('#cDescripcion').value.trim();
+  const duracion = parseInt($('#cDuracion').value, 10);
+  if (!titulo || !descripcion || !duracion) {
+    toast('Completa el título, la descripción y la duración del curso', 'rojo');
+    return;
+  }
+  const temario = [...document.querySelectorAll('#temarioEditor .temario-input')]
+    .map((i) => i.value.trim())
+    .filter(Boolean);
+  if (!temario.length) {
+    toast('Añade al menos un módulo al temario', 'rojo');
+    return;
+  }
+
+  const datos = {
+    titulo,
+    tipo: $('#cTipo').value,
+    descripcion,
+    duracion,
+    modalidad: $('#cModalidad').value,
+    nivel: $('#cNivel').value,
+    inicio: $('#cInicio').value.trim() || 'Por confirmar',
+    precio: Math.max(0, parseInt($('#cPrecio').value || '0', 10)),
+    cupos: Math.max(1, parseInt($('#cCupos').value || '30', 10)),
+    inscritos: Math.max(0, parseInt($('#cInscritos').value || '0', 10)),
+    docente: $('#cDocente').value.trim() || 'Equipo EcoPuntos',
+    destacado: $('#cDestacado').checked,
+    temario
+  };
+
+  if (cursoEditandoId) {
+    guardarCurso(cursoEditandoId, datos);
+    toast(`Cambios guardados: «${titulo}»`, 'amarillo');
+  } else {
+    state.customCursos.push({ id: 'cur-usr-' + Date.now(), ...datos });
+    toast(`Curso creado: «${titulo}» — ya visible en la vista pública`, 'amarillo');
+  }
+  persistir();
+  cerrarModal('#modalCurso');
+  renderAdminCursos();
+  renderCursos();
 });
 
 /* ----------------------------- Navegación -------------------------- */
@@ -1215,14 +1578,19 @@ document.querySelectorAll('[data-nav]').forEach((el) => {
     e.preventDefault();
     const destino = el.dataset.nav;
     if (destino === 'mis-puntos' && state.modo !== 'pro') {
-      alternarModo();
+      establecerRol('pro');
+      return;
+    }
+    if (destino === 'admin-cursos' && state.modo !== 'admin') {
+      toast('Inicia sesión como administrador para configurar los cursos', 'rojo');
+      abrirModalRol();
       return;
     }
     showView(destino);
   });
 });
 
-$('#btnModo').addEventListener('click', alternarModo);
+$('#btnModo').addEventListener('click', abrirModalRol);
 $('#btnAnadirPunto').addEventListener('click', abrirAnadirPunto);
 $('#btnAnadirPunto2').addEventListener('click', abrirAnadirPunto);
 
@@ -1236,7 +1604,11 @@ window.__app = {
   abrirCobro,
   confirmarCobro,
   liberarPista,
-  habilitarPista
+  habilitarPista,
+  editarCurso,
+  eliminarCurso,
+  alternarDestacado,
+  quitarFilaModulo: (el) => { const fila = el.closest('.temario-fila'); if (fila) fila.remove(); }
 };
 window.__appContext = { punto: null, pistaId: null };
 
@@ -1251,12 +1623,15 @@ function init() {
   renderLista();
   renderChipsCursos();
   renderCursos();
-  aplicarModoPro();
+  aplicarSesion();
   initMapa();
 
   if (state.modo === 'pro') {
     toast(`Bienvenido de nuevo, ${USUARIO_PRO.nombre}`, 'amarillo');
     showView('mis-puntos');
+  } else if (state.modo === 'admin') {
+    toast(`Bienvenido de nuevo, ${USUARIO_ADMIN.nombre}`, 'amarillo');
+    showView('admin-cursos');
   }
 }
 

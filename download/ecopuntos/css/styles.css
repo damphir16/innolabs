@@ -871,3 +871,171 @@ main { min-height: calc(100vh - 200px); }
   .nav-actions { flex-wrap: wrap; }
   .modal { padding: 22px 18px; }
 }
+
+/* ==================== SESIÓN / ROLES (modal) ====================== */
+
+.rol-opciones { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+
+.rol-op {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  background: var(--blanco);
+  border: 1.5px solid var(--borde);
+  border-radius: 12px;
+  padding: 13px 15px;
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+  transition: border-color .12s ease, background .12s ease, transform .12s ease;
+}
+
+.rol-op:hover { border-color: var(--azul); background: var(--azul-suave); transform: translateY(-1px); }
+
+.rol-op.activo { border-color: var(--azul); background: var(--azul-suave); }
+
+.rol-ic {
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  background: var(--panel);
+  color: var(--tinta);
+}
+
+.rol-op[data-rol="pro"] .rol-ic { background: var(--amarillo-suave); color: var(--amarillo-texto); }
+.rol-op[data-rol="admin"] .rol-ic { background: var(--rojo-suave); color: var(--rojo); }
+.rol-op.activo[data-rol="pro"] { border-color: var(--amarillo); }
+.rol-op.activo[data-rol="admin"] { border-color: var(--rojo); }
+
+.rol-info { min-width: 0; }
+.rol-info strong { display: block; font-size: 14px; color: var(--tinta); }
+.rol-info span { font-size: 12.5px; color: var(--gris); }
+
+.rol-estado {
+  display: none;
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--azul);
+  background: var(--blanco);
+  border: 1px solid var(--azul);
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.rol-op.activo .rol-estado { display: inline-block; }
+
+/* ===================== ADMIN: CURSOS ============================== */
+
+.admin-kpis {
+  max-width: 1280px;
+  margin: 18px auto 0;
+  padding: 0 20px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+
+.admin-tabla-wrap { max-width: 1280px; margin: 18px auto 40px; padding: 0 20px; }
+
+.admin-curso-sub {
+  font-size: 12px;
+  color: var(--gris-suave);
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.admin-ocupacion {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--gris);
+  margin-bottom: 4px;
+}
+
+.admin-borrar:hover { border-color: var(--rojo); color: var(--rojo); }
+
+/* Checkbox en línea dentro del formulario de cursos */
+.campo label.check-inline {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--gris);
+  cursor: pointer;
+}
+
+.campo label.check-inline input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--azul);
+  cursor: pointer;
+}
+
+/* =================== EDITOR DE TEMARIO (form cursos) =============== */
+
+.temario-editor { counter-reset: modulo; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+
+.temario-fila { display: flex; align-items: center; gap: 8px; }
+
+.temario-num {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--amarillo-suave);
+  color: var(--amarillo-texto);
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.temario-num::before { counter-increment: modulo; content: counter(modulo); }
+
+.temario-input {
+  flex: 1;
+  min-width: 0;
+  font-family: inherit;
+  font-size: 13.5px;
+  color: var(--tinta);
+  border: 1.5px solid var(--borde);
+  border-radius: 10px;
+  padding: 9px 12px;
+  outline: none;
+  background: var(--blanco);
+  transition: border-color .12s ease, box-shadow .12s ease;
+}
+
+.temario-input:focus { border-color: var(--azul); box-shadow: 0 0 0 3px var(--azul-suave); }
+
+.temario-borrar {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid var(--borde);
+  border-radius: 9px;
+  background: var(--blanco);
+  color: var(--gris);
+  cursor: pointer;
+  transition: border-color .12s ease, color .12s ease;
+}
+
+.temario-borrar:hover { border-color: var(--rojo); color: var(--rojo); }
+
+@media (max-width: 900px) {
+  .admin-kpis { grid-template-columns: repeat(2, 1fr); }
+}
+

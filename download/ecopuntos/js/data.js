@@ -388,3 +388,5 @@ const CURSO_TIPOS = {
 };
 
 const USUARIO_PRO = { nombre: 'EcoEnergía S.A.', rol: 'Usuario Pro' };
+
+const USUARIO_ADMIN = { nombre: 'Equipo EcoPuntos', rol: 'Administrador' };
