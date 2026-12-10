@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoPuntos Cuba — Mapa de energía sostenible</title>
+
+  <!-- Tipografías -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Iconos -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+
+  <!-- Leaflet (mapa real) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='10' cy='11' r='7' fill='%23F5A800'/%3E%3Ccircle cx='22' cy='11' r='7' fill='%23E23B3B'/%3E%3Ccircle cx='16' cy='21' r='7' fill='%231E63C9'/%3E%3C/svg%3E" />
+</head>
+<body>
+
+  <!-- ================= NAVBAR ================= -->
+  <header class="navbar">
+    <div class="nav-inner">
+      <a href="#" class="brand" data-nav="mapa">
+        <span class="brand-logo" aria-hidden="true">
+          <span class="b1"></span><span class="b2"></span><span class="b3"></span>
+        </span>
+        <span class="brand-text">EcoPuntos <strong>Cuba</strong></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks">
+        <a href="#" data-nav="mapa" class="active"><i class="fa-solid fa-map-location-dot"></i> Mapa</a>
+        <a href="#" data-nav="cursos"><i class="fa-solid fa-graduation-cap"></i> Cursos</a>
+        <a href="#" data-nav="mis-puntos" id="navMisPuntos" class="pro-only oculto"><i class="fa-solid fa-store"></i> Mis puntos</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="btnAnadirPunto" class="btn btn-amarillo pro-only oculto">
+          <i class="fa-solid fa-plus"></i> Añadir punto
+        </button>
+        <button id="btnModo" class="btn btn-outline">
+          <i class="fa-solid fa-user" id="btnModoIcono"></i>
+          <span id="btnModoTexto">Entrar como Pro</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= VISTA: MAPA ================= -->
+    <section id="vista-mapa" class="vista activa">
+      <div class="hero">
+        <div class="hero-texto">
+          <h1>Todo el <span class="txt-amarillo">poder</span> de la energía <span class="txt-rojo">sostenible</span> de Cuba, <span class="txt-azul">en un mapa</span></h1>
+          <p>Encuentra solineras, servicentros y puntos de biogás publicados en todo el país. Consulta tarifas, horarios y estado en tiempo real.</p>
+        </div>
+        <div class="hero-stats" id="heroStats"></div>
+      </div>
+
+      <div class="map-layout">
+        <aside class="map-side">
+          <div class="side-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" id="inputBuscar" placeholder="Buscar por nombre o provincia…" />
+          </div>
+          <div class="chips" id="chipsFiltro"></div>
+          <div class="lista-puntos" id="listaPuntos"></div>
+        </aside>
+        <div class="map-wrap">
+          <div id="mapa" aria-label="Mapa de Cuba"></div>
+          <div class="map-legend">
+            <span class="leg-titulo"><i class="fa-solid fa-layer-group"></i> Leyenda</span>
+            <span class="leg-item"><span class="dot" style="background:#F5A800"></span> Solineras</span>
+            <span class="leg-item"><span class="dot" style="background:#E23B3B"></span> Servicentros</span>
+            <span class="leg-item"><span class="dot" style="background:#1E63C9"></span> Biogás</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VISTA: CURSOS ================= -->
+    <section id="vista-cursos" class="vista">
+      <div class="pagina-cabecera">
+        <h1><i class="fa-solid fa-graduation-cap icono-azul"></i> Cursos de capacitación</h1>
+        <p>Aprende a implementar el modelo de negocio de cada tipo de punto y a operar la plataforma como un profesional.</p>
+      </div>
+      <div class="chips chips-cursos" id="chipsCursos"></div>
+      <div class="grid-cursos" id="gridCursos"></div>
+    </section>
+
+    <!-- ================= VISTA: MIS PUNTOS (PRO) ================= -->
+    <section id="vista-mis-puntos" class="vista">
+      <div class="pagina-cabecera">
+        <h1><i class="fa-solid fa-store icono-rojo"></i> Mis puntos</h1>
+        <p>Gestiona las solineras, servicentros y puntos de biogás publicados por <strong id="nombrePro">tu empresa</strong></p>
+      </div>
+      <div class="mis-puntos-acciones">
+        <button class="btn btn-amarillo" id="btnAnadirPunto2"><i class="fa-solid fa-plus"></i> Añadir nuevo punto</button>
+        <span class="nota">Los puntos publicados aparecen automáticamente en el mapa público.</span>
+      </div>
+      <div class="grid-puntos-pro" id="gridMisPuntos"></div>
+    </section>
+
+    <!-- ================= VISTA: GESTIÓN INTERNA (PRO) ================= -->
+    <section id="vista-gestion" class="vista">
+      <div id="gestionContenido"></div>
+    </section>
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-marca">
+        <span class="brand-logo" aria-hidden="true">
+          <span class="b1"></span><span class="b2"></span><span class="b3"></span>
+        </span>
+        <span><strong>EcoPuntos Cuba</strong> · Prototipo demo con datos de ejemplo</span>
+      </div>
+      <div class="footer-links">
+        <span>Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</span>
+        <span>Solineras · Servicentros · Biogás</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ================= MODAL: DETALLE DEL PUNTO ================= -->
+  <div class="modal-back oculto" id="modalDetalle">
+    <div class="modal" role="dialog" aria-modal="true">
+      <button class="modal-cerrar" data-cerrar-modal><i class="fa-solid fa-xmark"></i></button>
+      <div id="detalleContenido"></div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: AÑADIR PUNTO (PRO) ================= -->
+  <div class="modal-back oculto" id="modalAnadir">
+    <div class="modal modal-grande" role="dialog" aria-modal="true">
+      <button class="modal-cerrar" data-cerrar-modal><i class="fa-solid fa-xmark"></i></button>
+      <h2 class="modal-titulo"><i class="fa-solid fa-location-dot icono-azul"></i> Publicar un nuevo punto</h2>
+      <p class="modal-sub">Completa la información y marca la ubicación en el mini-mapa. El punto se publicará en el mapa público.</p>
+
+      <form id="formAnadir" class="form-grid">
+        <div class="campo">
+          <label for="fNombre">Nombre del punto *</label>
+          <input type="text" id="fNombre" placeholder="Ej.: Solinera Centro Habana" required />
+        </div>
+
+        <div class="campo">
+          <label>Tipo de punto *</label>
+          <div class="tipo-radio" id="fTipo">
+            <label class="tipo-op solinera"><input type="radio" name="tipo" value="solinera" checked /><i class="fa-solid fa-sun"></i><span>Solinera</span></label>
+            <label class="tipo-op servicentro"><input type="radio" name="tipo" value="servicentro" /><i class="fa-solid fa-gas-pump"></i><span>Servicentro</span></label>
+            <label class="tipo-op biogas"><input type="radio" name="tipo" value="biogas" /><i class="fa-solid fa-fire-flame-simple"></i><span>Biogás</span></label>
+          </div>
+        </div>
+
+        <div class="campo">
+          <label for="fProvincia">Provincia *</label>
+          <select id="fProvincia"></select>
+        </div>
+
+        <div class="campo">
+          <label for="fDireccion">Dirección *</label>
+          <input type="text" id="fDireccion" placeholder="Ej.: Calle 42 e/ 5ta y 7ma, Playa" required />
+        </div>
+
+        <div class="campo">
+          <label for="fHorario">Horario</label>
+          <input type="text" id="fHorario" placeholder="Ej.: 8:00 – 20:00" />
+        </div>
+
+        <div class="campo">
+          <label for="fTarifa">Tarifa (CUP) *</label>
+          <div class="tarifa-input">
+            <input type="number" id="fTarifa" min="1" value="25" required />
+            <span id="fTarifaUnidad">CUP / kWh</span>
+          </div>
+        </div>
+
+        <div class="campo campo-completo">
+          <label for="fDescripcion">Descripción</label>
+          <textarea id="fDescripcion" rows="2" placeholder="Breve descripción de los servicios que ofreces…"></textarea>
+        </div>
+
+        <div class="campo campo-completo">
+          <label><i class="fa-solid fa-hand-pointer"></i> Ubicación: haz clic en el mini-mapa para colocar el marcador</label>
+          <div class="mini-map" id="miniMapa"></div>
+          <div class="coords-info"><i class="fa-solid fa-crosshairs"></i> <span id="coordsInfo">—</span></div>
+        </div>
+
+        <div class="form-acciones campo-completo">
+          <button type="button" class="btn btn-outline" data-cerrar-modal>Cancelar</button>
+          <button type="submit" class="btn btn-azul"><i class="fa-solid fa-paper-plane"></i> Publicar punto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: REGISTRAR COBRO / VENTA ================= -->
+  <div class="modal-back oculto" id="modalCobro">
+    <div class="modal modal-pequeno" role="dialog" aria-modal="true">
+      <button class="modal-cerrar" data-cerrar-modal><i class="fa-solid fa-xmark"></i></button>
+      <h2 class="modal-titulo" id="cobroTitulo">Registrar cobro</h2>
+      <div id="cobroCuerpo"></div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
