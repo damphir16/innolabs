@@ -1,0 +1,1639 @@
+     1→/* =====================================================================
+     2→   EcoPuntos Cuba — Lógica del prototipo
+     3→   Módulos: mapa público, modo Pro, gestión interna y cursos.
+     4→   ===================================================================== */
+     5→
+     6→/* --------------------------- Utilidades --------------------------- */
+     7→
+     8→function seedRandom(str) {
+     9→  let h = 1779033707 ^ str.length;
+    10→  for (let i = 0; i < str.length; i++) {
+    11→    h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+    12→    h = (h << 13) | (h >>> 19);
+    13→  }
+    14→  return function () {
+    15→    h = Math.imul(h ^ (h >>> 16), 2246822507);
+    16→    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    17→    h ^= h >>> 16;
+    18→    return (h >>> 0) / 4294967296;
+    19→  };
+    20→}
+    21→
+    22→const fmtNum = (n) => Math.round(n).toLocaleString('es');
+    23→const fmtCUP = (n) => fmtNum(n) + ' CUP';
+    24→const fmtCompacto = (n) => (n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'k' : Math.round(n));
+    25→const horaActual = () => new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+    26→
+    27→const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    28→
+    29→function esc(texto) {
+    30→  return String(texto).replace(/[&<>"']/g, (c) => ({
+    31→    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    32→  }[c]));
+    33→}
+    34→
+    35→/* ----------------------------- Estado ----------------------------- */
+    36→
+    37→const STORAGE_KEY = 'ecopuntos-demo-v1';
+    38→
+    39→const state = {
+    40→  modo: 'publico',
+    41→  filtro: 'todos',
+    42→  busqueda: '',
+    43→  filtroCursos: 'todos',
+    44→  vistaAnterior: null,
+    45→  vistaActual: 'mapa',
+    46→  inscritos: {},
+    47→  customPoints: [],
+    48→  customCursos: [],
+    49→  cursosEditados: {},
+    50→  cursosEliminados: [],
+    51→  capaBase: 'esri'
+    52→};
+    53→
+    54→function persistir() {
+    55→  try {
+    56→    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    57→      modo: state.modo,
+    58→      inscritos: state.inscritos,
+    59→      customPoints: state.customPoints,
+    60→      customCursos: state.customCursos,
+    61→      cursosEditados: state.cursosEditados,
+    62→      cursosEliminados: state.cursosEliminados,
+    63→      capaBase: state.capaBase
+    64→    }));
+    65→  } catch (e) { /* modo incógnito: se ignora */ }
+    66→}
+    67→
+    68→function cargarEstado() {
+    69→  try {
+    70→    const crudo = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    71→    if (!crudo) return;
+    72→    state.modo = ['publico', 'pro', 'admin'].includes(crudo.modo) ? crudo.modo : 'publico';
+    73→    state.inscritos = crudo.inscritos || {};
+    74→    state.customPoints = Array.isArray(crudo.customPoints) ? crudo.customPoints : [];
+    75→    state.customCursos = Array.isArray(crudo.customCursos) ? crudo.customCursos : [];
+    76→    state.cursosEditados = (crudo.cursosEditados && typeof crudo.cursosEditados === 'object') ? crudo.cursosEditados : {};
+    77→    state.cursosEliminados = Array.isArray(crudo.cursosEliminados) ? crudo.cursosEliminados : [];
+    78→    state.capaBase = typeof crudo.capaBase === 'string' ? crudo.capaBase : 'esri';
+    79→  } catch (e) { /* datos corruptos: se ignoran */ }
+    80→}
+    81→
+    82→function esMiPunto(p) { return !!(p.miPunto || p.creadoPorMi); }
+    83→
+    84→/* Datos demo generados de forma determinista por punto */
+    85→function asegurarDemo(p) {
+    86→  if (p._demo) return p._demo;
+    87→  const r = seedRandom(p.id + p.nombre);
+    88→  const g = p.gestion;
+    89→  const demo = { movimientos: [], chart: [] };
+    90→
+    91→  if (p.tipo === 'solinera') {
+    92→    g.kwhHoy = Math.round(30 + r() * 45);
+    93→    g.sesionesHoy = Math.round(15 + r() * 30);
+    94→    g.ingresosHoy = p.tarifa.unidad === 'kWh'
+    95→      ? Math.round(g.kwhHoy * p.tarifa.valor)
+    96→      : Math.round(g.sesionesHoy * p.tarifa.valor);
+    97→    const dispositivos = ['Teléfono – Samsung', 'Teléfono – Xiaomi', 'Laptop – HP', 'Power bank', 'Lámpara recargable'];
+    98→    for (let i = 0; i < 5; i++) {
+    99→      const minutos = [15, 20, 30, 45][Math.floor(r() * 4)];
+   100→      const total = p.tarifa.valor;
+   101→      demo.movimientos.push({
+   102→        hora: `0${8 + i}:${10 + Math.floor(r() * 49)}`.slice(-5),
+   103→        concepto: `Carga de ${dispositivos[Math.floor(r() * dispositivos.length)]} – Pista ${1 + Math.floor(r() * p.gestion.pistas.length)}`,
+   104→        cantidad: `${minutos} min`,
+   105→        tarifa: `${p.tarifa.valor} CUP / ${p.tarifa.unidad}`,
+   106→        total
+   107→      });
+   108→    }
+   109→  } else if (p.tipo === 'servicentro') {
+   110→    g.litrosHoy = Math.round(600 + r() * 1600);
+   111→    g.transaccionesHoy = Math.round(40 + r() * 100);
+   112→    const mix = { 'Gasolina 90': .6, 'Gasolina 95': .25, 'Diésel': .15 };
+   113→    g.ingresosHoy = Math.round(Object.entries(mix).reduce((acc, [tipo, peso]) => {
+   114→      const t = g.tanques.find((x) => x.tipo === tipo);
+   115→      return acc + g.litrosHoy * peso * (t ? t.precio : 132);
+   116→    }, 0));
+   117→    for (let i = 0; i < 5; i++) {
+   118→      const tanque = g.tanques[Math.floor(r() * g.tanques.length)];
+   119→      const litros = [10, 15, 20, 40][Math.floor(r() * 4)];
+   120→      demo.movimientos.push({
+   121→        hora: `0${7 + i}:${15 + Math.floor(r() * 44)}`.slice(-5),
+   122→        concepto: `Venta de ${tanque.tipo} – ${tanque.tipo === 'Diésel' ? 'Dispensador 3' : 'Dispensador ' + (tanque.id === 't1' ? 1 : 2)}`,
+   123→        cantidad: `${litros} L`,
+   124→        tarifa: `${tanque.precio} CUP / L`,
+   125→        total: litros * tanque.precio
+   126→      });
+   127→    }
+   128→  } else {
+   129→    g.m3VendidosHoy = Math.round(25 + r() * 55);
+   130→    g.clientesHoy = Math.round(5 + r() * 14);
+   131→    g.ingresosHoy = Math.round(g.m3VendidosHoy * p.tarifa.valor);
+   132→    const clientes = ['Familia Pérez', 'Cooperativa local', 'Cafetería El Sol', 'Familia Rojas', 'Comedor comunitario'];
+   133→    for (let i = 0; i < 5; i++) {
+   134→      const m3 = [4, 6, 8, 10][Math.floor(r() * 4)];
+   135→      demo.movimientos.push({
+   136→        hora: `0${8 + i}:${20 + Math.floor(r() * 39)}`.slice(-5),
+   137→        concepto: `Venta de biogás – ${clientes[Math.floor(r() * clientes.length)]}`,
+   138→        cantidad: `${m3} m³`,
+   139→        tarifa: `${p.tarifa.valor} CUP / m³`,
+   140→        total: m3 * p.tarifa.valor
+   141→      });
+   142→    }
+   143→  }
+   144→
+   145→  for (let i = 6; i >= 0; i--) {
+   146→    const d = new Date(Date.now() - i * 86400000);
+   147→    demo.chart.push({
+   148→      dia: DIAS[d.getDay()],
+   149→      valor: i === 0 ? g.ingresosHoy : Math.round(g.ingresosHoy * (0.5 + r() * 0.8)),
+   150→      hoy: i === 0
+   151→    });
+   152→  }
+   153→  demo.movimientos.reverse();
+   154→  p._demo = demo;
+   155→  return demo;
+   156→}
+   157→
+   158→/* ------------------------------ DOM -------------------------------- */
+   159→
+   160→const $ = (sel) => document.querySelector(sel);
+   161→const vistas = { mapa: '#vista-mapa', cursos: '#vista-cursos', 'mis-puntos': '#vista-mis-puntos', gestion: '#vista-gestion', 'admin-cursos': '#vista-admin-cursos' };
+   162→
+   163→function showView(nombre) {
+   164→  if (nombre === 'mis-puntos' && state.modo !== 'pro') nombre = 'mapa';
+   165→  if (nombre === 'gestion' && state.modo !== 'pro') nombre = 'mapa';
+   166→  if (nombre === 'admin-cursos' && state.modo !== 'admin') nombre = 'mapa';
+   167→  if (state.vistaActual !== nombre) state.vistaAnterior = state.vistaActual;
+   168→  state.vistaActual = nombre;
+   169→
+   170→  document.querySelectorAll('.vista').forEach((v) => v.classList.remove('activa'));
+   171→  $(vistas[nombre]).classList.add('activa');
+   172→
+   173→  const objetivo = nombre === 'gestion' ? 'mis-puntos' : nombre;
+   174→  document.querySelectorAll('#navLinks a').forEach((a) => {
+   175→    a.classList.toggle('active', a.dataset.nav === objetivo);
+   176→  });
+   177→  window.scrollTo({ top: 0, behavior: 'smooth' });
+   178→
+   179→  if (nombre === 'mapa' && mapa) setTimeout(() => mapa.invalidateSize(), 60);
+   180→  if (nombre === 'mis-puntos') renderMisPuntos();
+   181→  if (nombre === 'cursos') renderCursos();
+   182→  if (nombre === 'admin-cursos') renderAdminCursos();
+   183→}
+   184→
+   185→/* ----------------------------- Toasts ------------------------------ */
+   186→
+   187→function toast(mensaje, tipo = 'success') {
+   188→  const iconos = { success: 'fa-circle-check', amarillo: 'fa-bolt', rojo: 'fa-circle-exclamation' };
+   189→  const el = document.createElement('div');
+   190→  el.className = `toast toast-${tipo}`;
+   191→  el.innerHTML = `<i class="fa-solid ${iconos[tipo] || iconos.success}"></i><span>${esc(mensaje)}</span>`;
+   192→  $('#toasts').appendChild(el);
+   193→  setTimeout(() => {
+   194→    el.classList.add('desapareciendo');
+   195→    setTimeout(() => el.remove(), 320);
+   196→  }, 3200);
+   197→}
+   198→
+   199→/* ---------------------------- Modales ------------------------------ */
+   200→
+   201→function abrirModal(id) { $(id).classList.remove('oculto'); }
+   202→function cerrarModal(id) { $(id).classList.add('oculto'); }
+   203→
+   204→document.addEventListener('click', (e) => {
+   205→  if (e.target.closest('[data-cerrar-modal]')) {
+   206→    const back = e.target.closest('.modal-back');
+   207→    if (back) back.classList.add('oculto');
+   208→  }
+   209→});
+   210→
+   211→document.addEventListener('keydown', (e) => {
+   212→  if (e.key === 'Escape') document.querySelectorAll('.modal-back').forEach((m) => m.classList.add('oculto'));
+   213→});
+   214→
+   215→document.querySelectorAll('.modal-back').forEach((back) => {
+   216→  back.addEventListener('click', (e) => { if (e.target === back) back.classList.add('oculto'); });
+   217→});
+   218→
+   219→/* ------------------------ Sesión / roles --------------------------- */
+   220→
+   221→const USUARIOS = { pro: USUARIO_PRO, admin: USUARIO_ADMIN };
+   222→const ETIQUETA_ROL = { publico: 'Usuario público', pro: 'Usuario Pro', admin: 'Administrador' };
+   223→
+   224→function nombreSesion() {
+   225→  return state.modo === 'pro' ? USUARIO_PRO.nombre
+   226→    : state.modo === 'admin' ? USUARIO_ADMIN.nombre
+   227→    : null;
+   228→}
+   229→
+   230→function aplicarSesion() {
+   231→  const pro = state.modo === 'pro';
+   232→  const admin = state.modo === 'admin';
+   233→  document.querySelectorAll('.pro-only').forEach((el) => el.classList.toggle('oculto', !pro));
+   234→  document.querySelectorAll('.admin-only').forEach((el) => el.classList.toggle('oculto', !admin));
+   235→  $('#btnModoTexto').textContent = nombreSesion() || 'Iniciar sesión';
+   236→  $('#btnModoIcono').className = pro ? 'fa-solid fa-id-card-clip'
+   237→    : admin ? 'fa-solid fa-user-gear' : 'fa-solid fa-user';
+   238→  $('#nombrePro').textContent = USUARIO_PRO.nombre;
+   239→  const btn = $('#btnModo');
+   240→  btn.classList.toggle('btn-rojo', pro);
+   241→  btn.classList.toggle('btn-azul', admin);
+   242→  btn.classList.toggle('btn-outline', !pro && !admin);
+   243→}
+   244→
+   245→function abrirModalRol() {
+   246→  document.querySelectorAll('#modalRol .rol-op').forEach((b) => {
+   247→    b.classList.toggle('activo', b.dataset.rol === state.modo);
+   248→  });
+   249→  abrirModal('#modalRol');
+   250→}
+   251→
+   252→function establecerRol(rol) {
+   253→  cerrarModal('#modalRol');
+   254→  if (!['publico', 'pro', 'admin'].includes(rol)) return;
+   255→  if (rol === state.modo) {
+   256→    toast(`Ya estás en sesión como ${ETIQUETA_ROL[rol]}`);
+   257→    return;
+   258→  }
+   259→  state.modo = rol;
+   260→  aplicarSesion();
+   261→  renderLista();
+   262→  refrescarMarcadores();
+   263→  if (rol === 'pro') {
+   264→    toast(`Sesión iniciada como ${USUARIO_PRO.nombre}`, 'amarillo');
+   265→    showView('mis-puntos');
+   266→  } else if (rol === 'admin') {
+   267→    toast(`Sesión iniciada como ${USUARIO_ADMIN.nombre}`, 'amarillo');
+   268→    showView('admin-cursos');
+   269→  } else {
+   270→    toast('Volviste al modo usuario público');
+   271→    showView('mapa');
+   272→  }
+   273→  persistir();
+   274→}
+   275→
+   276→$('#modalRol').addEventListener('click', (e) => {
+   277→  const opcion = e.target.closest('[data-rol]');
+   278→  if (opcion) establecerRol(opcion.dataset.rol);
+   279→});
+   280→
+   281→/* ------------------------ Estadísticas hero ------------------------ */
+   282→
+   283→function renderHeroStats() {
+   284→  const conteo = { solinera: 0, servicentro: 0, biogas: 0 };
+   285→  const provincias = new Set();
+   286→  PUNTOS.forEach((p) => { conteo[p.tipo]++; provincias.add(p.provincia); });
+   287→
+   288→  $('#heroStats').innerHTML = `
+   289→    ${statCard('amarillo', 'fa-sun', conteo.solinera, 'Solineras activas')}
+   290→    ${statCard('rojo', 'fa-gas-pump', conteo.servicentro, 'Servicentros')}
+   291→    ${statCard('azul', 'fa-fire-flame-simple', conteo.biogas, 'Puntos de biogás')}
+   292→    ${statCard('tinta', 'fa-map-pin', provincias.size, 'Provincias cubiertas')}
+   293→  `;
+   294→}
+   295→
+   296→const statCard = (color, icono, num, label) => `
+   297→  <div class="stat-card">
+   298→    <span class="stat-ic ${color}"><i class="fa-solid ${icono}"></i></span>
+   299→    <span class="stat-num">${num}</span>
+   300→    <span class="stat-label">${label}</span>
+   301→  </div>
+   302→`;
+   303→
+   304→/* ------------------------- Chips de filtro ------------------------- */
+   305→
+   306→function renderChips() {
+   307→  const conteo = { todos: PUNTOS.length, solinera: 0, servicentro: 0, biogas: 0 };
+   308→  PUNTOS.forEach((p) => conteo[p.tipo]++);
+   309→
+   310→  const defs = [
+   311→    ['todos', 'fa-layer-group', 'Todos'],
+   312→    ['solinera', 'fa-sun', 'Solineras'],
+   313→    ['servicentro', 'fa-gas-pump', 'Servicentros'],
+   314→    ['biogas', 'fa-fire-flame-simple', 'Biogás']
+   315→  ];
+   316→
+   317→  $('#chipsFiltro').innerHTML = defs.map(([key, icono, label]) => {
+   318→    const activo = state.filtro === key;
+   319→    const clase = key === 'todos' ? 'chip-activo-todos' : `chip-activo-${key}`;
+   320→    return `<button class="chip ${activo ? clase : ''}" data-filtro="${key}">
+   321→      <i class="fa-solid ${icono}"></i> ${label} <span class="contador">${conteo[key]}</span>
+   322→    </button>`;
+   323→  }).join('');
+   324→}
+   325→
+   326→$('#chipsFiltro').addEventListener('click', (e) => {
+   327→  const chip = e.target.closest('[data-filtro]');
+   328→  if (!chip) return;
+   329→  state.filtro = chip.dataset.filtro;
+   330→  renderChips();
+   331→  refrescarMarcadores();
+   332→  renderLista();
+   333→});
+   334→
+   335→$('#inputBuscar').addEventListener('input', (e) => {
+   336→  state.busqueda = e.target.value.trim().toLowerCase();
+   337→  renderLista();
+   338→});
+   339→
+   340→/* --------------------------- Mapa Leaflet -------------------------- */
+   341→
+   342→let mapa = null;
+   343→let capaMarcadores = null;
+   344→let capasBase = {};
+   345→let capaBaseActiva = null;
+   346→let erroresTiles = 0;
+   347→let cambiandoCapa = false;
+   348→const marcadoresPorId = {};
+   349→const miniMapa = { mapa: null, marcador: null, coords: null };
+   350→
+   351→/* Capas base con mosaicos reales y sin clave de API. Esri ArcGIS Online y
+   352→   OpenTopoMap funcionan en pruebas locales; los servidores de OpenStreetMap
+   353→   responden 403 cuando detectan un uso fuera de su política de mosaicos y
+   354→   CARTO exige hoy una clave de API. */
+   355→const CAPAS_BASE = {
+   356→  esri: {
+   357→    nombre: 'Calles (Esri)',
+   358→    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+   359→    maxZoom: 19,
+   360→    atribucion: 'Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS'
+   361→  },
+   362→  sat: {
+   363→    nombre: 'Satélite (Esri)',
+   364→    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+   365→    maxZoom: 19,
+   366→    atribucion: 'Imágenes &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics'
+   367→  },
+   368→  topo: {
+   369→    nombre: 'Topográfico (OpenTopoMap)',
+   370→    url: 'https://tile.opentopomap.org/{z}/{x}/{y}.png',
+   371→    maxZoom: 17,
+   372→    atribucion: '&copy; <a href="https://www.opentopomap.org/credits">OpenTopoMap</a> (CC-BY-SA) &middot; &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+   373→  },
+   374→  osm: {
+   375→    nombre: 'OpenStreetMap clásico',
+   376→    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+   377→    maxZoom: 19,
+   378→    atribucion: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+   379→  }
+   380→};
+   381→
+   382→function initMapa() {
+   383→  if (typeof L === 'undefined') {
+   384→    $('#mapa').innerHTML = '<div style="padding:40px;text-align:center;color:#5B6B84;font-family:Inter">' +
+   385→      '<i class="fa-solid fa-wifi" style="font-size:28px"></i><p style="margin-top:10px">El mapa real requiere conexión a internet.</p></div>';
+   386→    return;
+   387→  }
+   388→
+   389→  mapa = L.map('mapa', { scrollWheelZoom: true }).setView([21.52, -79.02], 6.3);
+   390→
+   391→  capasBase = {};
+   392→  Object.entries(CAPAS_BASE).forEach(([clave, conf]) => {
+   393→    const capa = L.tileLayer(conf.url, {
+   394→      maxZoom: conf.maxZoom,
+   395→      attribution: conf.atribucion,
+   396→      subdomains: conf.subdominios || 'abc'
+   397→    });
+   398→    capa.__clave = clave;
+   399→    capa.on('tileerror', () => manejarErrorTiles());
+   400→    capasBase[clave] = capa;
+   401→  });
+   402→
+   403→  const inicial = capasBase[state.capaBase] ? state.capaBase : 'esri';
+   404→  capaBaseActiva = capasBase[inicial];
+   405→  capaBaseActiva.addTo(mapa);
+   406→
+   407→  mapa.on('baselayerchange', (e) => {
+   408→    if (e.layer && e.layer.__clave) {
+   409→      capaBaseActiva = e.layer;
+   410→      state.capaBase = e.layer.__clave;
+   411→      erroresTiles = 0;
+   412→      persistir();
+   413→    }
+   414→  });
+   415→
+   416→  const capasParaControl = {};
+   417→  Object.keys(capasBase).forEach((k) => { capasParaControl[CAPAS_BASE[k].nombre] = capasBase[k]; });
+   418→  L.control.layers(capasParaControl, null, { position: 'topright', collapsed: true }).addTo(mapa);
+   419→
+   420→  capaMarcadores = L.layerGroup().addTo(mapa);
+   421→  refrescarMarcadores();
+   422→}
+   423→
+   424→function manejarErrorTiles() {
+   425→  if (cambiandoCapa || !mapa || !capaBaseActiva) return;
+   426→  erroresTiles++;
+   427→  if (erroresTiles < 6) return;
+   428→  erroresTiles = 0;
+   429→  const actual = capaBaseActiva.__clave;
+   430→  const alternativa = actual === 'esri' ? 'osm' : 'esri';
+   431→  cambiandoCapa = true;
+   432→  mapa.removeLayer(capaBaseActiva);
+   433→  capaBaseActiva = capasBase[alternativa];
+   434→  capaBaseActiva.addTo(mapa);
+   435→  state.capaBase = alternativa;
+   436→  persistir();
+   437→  toast('El proveedor de mapas bloqueó las imágenes (403): cambiamos a un servidor alternativo. También puedes elegir otro mapa desde el control de capas.', 'rojo');
+   438→  setTimeout(() => { cambiandoCapa = false; }, 1500);
+   439→}
+   440→
+   441→function popupHtml(p) {
+   442→  const t = TIPOS[p.tipo];
+   443→  const mios = state.modo === 'pro' && esMiPunto(p);
+   444→  return `
+   445→    <div class="popup-head"><span class="dot" style="background:${t.color}"></span>${esc(p.nombre)}</div>
+   446→    <div class="popup-sub">${t.label} · ${esc(p.provincia)}</div>
+   447→    <div class="popup-tags">
+   448→      <span class="badge-tipo ${p.tipo}"><i class="fa-solid ${t.icono}"></i> ${t.label}</span>
+   449→      <span class="pill-estado ${p.estado}">${estadoLabel(p.estado)}</span>
+   450→    </div>
+   451→    <div class="popup-tarifa"><strong>${p.tarifa.valor} CUP</strong> / ${p.tarifa.unidad}</div>
+   452→    <button class="btn btn-azul btn-mini" style="width:100%;justify-content:center" onclick="__app.verDetalle('${p.id}')">Ver detalles</button>
+   453→    ${mios ? `<button class="btn btn-amarillo btn-mini" style="width:100%;justify-content:center;margin-top:6px" onclick="__app.abrirGestion('${p.id}')"><i class="fa-solid fa-sliders"></i> Gestión interna</button>` : ''}
+   454→  `;
+   455→}
+   456→
+   457→function refrescarMarcadores() {
+   458→  if (!mapa) return;
+   459→  capaMarcadores.clearLayers();
+   460→  Object.keys(marcadoresPorId).forEach((k) => delete marcadoresPorId[k]);
+   461→
+   462→  const filtrados = PUNTOS.filter((p) => state.filtro === 'todos' || p.tipo === state.filtro);
+   463→
+   464→  filtrados.forEach((p) => {
+   465→    const t = TIPOS[p.tipo];
+   466→    const m = L.circleMarker(p.coords, {
+   467→      radius: 9,
+   468→      weight: 2.5,
+   469→      color: '#FFFFFF',
+   470→      fillColor: p.estado === 'mantenimiento' ? '#9AA7B8' : t.color,
+   471→      fillOpacity: 1
+   472→    });
+   473→    m.bindTooltip(p.nombre, { direction: 'top', offset: [0, -6] });
+   474→    m.bindPopup(popupHtml(p), { maxWidth: 260, minWidth: 210 });
+   475→    m.addTo(capaMarcadores);
+   476→    marcadoresPorId[p.id] = m;
+   477→  });
+   478→}
+   479→
+   480→function irAlPunto(id) {
+   481→  const p = PUNTOS.find((x) => x.id === id);
+   482→  if (!p || !mapa) return;
+   483→  showView('mapa');
+   484→  mapa.flyTo(p.coords, 11, { duration: 0.9 });
+   485→  setTimeout(() => {
+   486→    const m = marcadoresPorId[id];
+   487→    if (m) m.openPopup();
+   488→    else refrescarMarcadores();
+   489→  }, 950);
+   490→}
+   491→
+   492→const estadoLabel = (estado) => ({
+   493→  operativo: 'Operativo', mantenimiento: 'En mantenimiento',
+   494→  libre: 'Libre', ocupada: 'Ocupada', activo: 'Activo', activa: 'Activa', inactivo: 'Inactivo'
+   495→}[estado] || estado);
+   496→
+   497→/* --------------------------- Lista lateral ------------------------- */
+   498→
+   499→function renderLista() {
+   500→  const lista = PUNTOS.filter((p) => {
+   501→    const pasaFiltro = state.filtro === 'todos' || p.tipo === state.filtro;
+   502→    const q = state.busqueda;
+   503→    const pasaBusqueda = !q || p.nombre.toLowerCase().includes(q) || p.provincia.toLowerCase().includes(q) || p.direccion.toLowerCase().includes(q);
+   504→    return pasaFiltro && pasaBusqueda;
+   505→  });
+   506→
+   507→  if (!lista.length) {
+   508→    $('#listaPuntos').innerHTML = `<div class="empty-state"><i class="fa-solid fa-magnifying-glass"></i><h3>Sin resultados</h3><p>No hay puntos que coincidan con la búsqueda.</p></div>`;
+   509→    return;
+   510→  }
+   511→
+   512→  $('#listaPuntos').innerHTML = lista.map((p) => {
+   513→    const t = TIPOS[p.tipo];
+   514→    return `
+   515→      <div class="punto-item" data-id="${p.id}">
+   516→        <span class="punto-dot" style="background:${t.color}"></span>
+   517→        <div class="punto-info">
+   518→          <span class="punto-nombre">${esc(p.nombre)}</span>
+   519→          <span class="punto-meta"><i class="fa-solid fa-location-dot"></i>${esc(p.direccion)} · ${esc(p.provincia)}</span>
+   520→          <div class="punto-tags">
+   521→            <span class="badge-tipo ${p.tipo}"><i class="fa-solid ${t.icono}"></i> ${t.label}</span>
+   522→            <span class="pill-estado ${p.estado}">${estadoLabel(p.estado)}</span>
+   523→            ${esMiPunto(p) && state.modo === 'pro' ? '<span class="badge-tipo servicentro" style="background:#EDF1F7;color:#1B2740"><i class="fa-solid fa-star"></i> Mi punto</span>' : ''}
+   524→          </div>
+   525→        </div>
+   526→      </div>
+   527→    `;
+   528→  }).join('');
+   529→}
+   530→
+   531→$('#listaPuntos').addEventListener('click', (e) => {
+   532→  const item = e.target.closest('.punto-item');
+   533→  if (item) irAlPunto(item.dataset.id);
+   534→});
+   535→
+   536→/* ---------------------- Modal de detalle público ------------------- */
+   537→
+   538→function verDetalle(id) {
+   539→  const p = PUNTOS.find((x) => x.id === id);
+   540→  if (!p) return;
+   541→  const t = TIPOS[p.tipo];
+   542→  const enlace = `https://www.openstreetmap.org/?mlat=${p.coords[0]}&mlon=${p.coords[1]}#map=16/${p.coords[0]}/${p.coords[1]}`;
+   543→  const mios = state.modo === 'pro' && esMiPunto(p);
+   544→
+   545→  $('#detalleContenido').innerHTML = `
+   546→    <div class="det-cab">
+   547→      <div class="det-tags">
+   548→        <span class="badge-tipo ${p.tipo}"><i class="fa-solid ${t.icono}"></i> ${t.label}</span>
+   549→        <span class="pill-estado ${p.estado}">${estadoLabel(p.estado)}</span>
+   550→        ${esMiPunto(p) ? '<span class="badge-tipo servicentro" style="background:#EDF1F7;color:#1B2740"><i class="fa-solid fa-star"></i> Mi punto</span>' : ''}
+   551→      </div>
+   552→      <div class="det-titulo">${esc(p.nombre)}</div>
+   553→      <div class="det-sub"><i class="fa-solid fa-location-dot"></i> ${esc(p.direccion)} · ${esc(p.provincia)}</div>
+   554→    </div>
+   555→
+   556→    <div class="det-info">
+   557→      <div class="det-campo"><div class="etq">Horario</div><div class="val"><i class="fa-regular fa-clock"></i> ${esc(p.horario)}</div></div>
+   558→      <div class="det-campo"><div class="etq">${t.tarifaLabel}</div><div class="val"><i class="fa-solid fa-tag"></i> ${p.tarifa.valor} CUP / ${p.tarifa.unidad}</div></div>
+   559→    </div>
+   560→
+   561→    <div class="det-descripcion">${esc(p.descripcion)}</div>
+   562→
+   563→    <div class="det-campo" style="margin-bottom:14px"><div class="etq">Servicios</div>
+   564→      <div class="det-servicios">${p.servicios.map((s) => `<span>${esc(s)}</span>`).join('')}</div>
+   565→    </div>
+   566→
+   567→    <div class="det-acciones">
+   568→      ${mios ? `<button class="btn btn-amarillo" onclick="__app.abrirGestion('${p.id}')"><i class="fa-solid fa-sliders"></i> Gestión interna</button>` : ''}
+   569→      <a class="btn btn-outline" href="${enlace}" target="_blank" rel="noopener"><i class="fa-solid fa-diamond-turn-right"></i> Cómo llegar</a>
+   570→      ${!state.modo ? '' : ''}
+   571→      ${state.modo !== 'pro' ? '<span class="nota"><i class="fa-solid fa-circle-info"></i> Activa el modo Pro para administrar puntos</span>' : ''}
+   572→    </div>
+   573→  `;
+   574→  abrirModal('#modalDetalle');
+   575→}
+   576→
+   577→/* --------------------- Vista Mis puntos (Pro) ---------------------- */
+   578→
+   579→function renderMisPuntos() {
+   580→  const mios = PUNTOS.filter(esMiPunto);
+   581→
+   582→  if (!mios.length) {
+   583→    $('#gridMisPuntos').innerHTML = `
+   584→      <div class="empty-state">
+   585→        <i class="fa-solid fa-store-slash"></i>
+   586→        <h3>Aún no publicas puntos</h3>
+   587→        <p>Usa el botón <strong>Añadir nuevo punto</strong> para publicar tu primera solinera, servicentro o punto de biogás.</p>
+   588→      </div>`;
+   589→    return;
+   590→  }
+   591→
+   592→  $('#gridMisPuntos').innerHTML = mios.map((p) => {
+   593→    asegurarDemo(p);
+   594→    const t = TIPOS[p.tipo];
+   595→    const g = p.gestion;
+   596→    const kpi = p.tipo === 'servicentro' ? `${fmtNum(g.litrosHoy || 0)} L vendidos hoy`
+   597→      : p.tipo === 'biogas' ? `${fmtNum(g.m3VendidosHoy || 0)} m³ vendidos hoy`
+   598→      : `${fmtNum(g.kwhHoy || 0)} kWh cargados hoy`;
+   599→    return `
+   600→      <div class="mp-card">
+   601→        <div class="mp-cab">
+   602→          <span class="mp-icono" style="background:${t.color}22;color:${t.color}"><i class="fa-solid ${t.icono}"></i></span>
+   603→          <div>
+   604→            <div class="mp-titulo">${esc(p.nombre)}</div>
+   605→            <div class="mp-sub"><i class="fa-solid fa-location-dot"></i> ${esc(p.provincia)} · ${estadoLabel(p.estado)}</div>
+   606→          </div>
+   607→        </div>
+   608→        <div class="mp-datos">
+   609→          <span class="badge-tipo ${p.tipo}"><i class="fa-solid ${t.icono}"></i> ${t.label}</span>
+   610→          <span class="pill-estado ${p.estado}">${estadoLabel(p.estado)}</span>
+   611→          <span class="badge-tipo" style="background:#EDF1F7;color:#1B2740"><i class="fa-solid fa-tag"></i> ${p.tarifa.valor} CUP/${p.tarifa.unidad}</span>
+   612→        </div>
+   613→        <div class="mp-sub"><i class="fa-solid fa-chart-line"></i> ${kpi} · ${fmtCUP(g.ingresosHoy || 0)}</div>
+   614→        <div class="mp-pie">
+   615→          <button class="btn btn-azul btn-mini" onclick="__app.abrirGestion('${p.id}')"><i class="fa-solid fa-sliders"></i> Gestión interna</button>
+   616→          <button class="btn btn-outline btn-mini" onclick="__app.irAlPunto('${p.id}')"><i class="fa-solid fa-map-location-dot"></i> Ver en mapa</button>
+   617→        </div>
+   618→      </div>
+   619→    `;
+   620→  }).join('');
+   621→}
+   622→
+   623→/* --------------------- Vista Gestión interna ----------------------- */
+   624→
+   625→function abrirGestion(id) {
+   626→  const p = PUNTOS.find((x) => x.id === id);
+   627→  if (!p) return;
+   628→  cerrarModal('#modalDetalle');
+   629→  cerrarModal('#modalCobro');
+   630→  renderGestion(p);
+   631→  showView('gestion');
+   632→}
+   633→
+   634→function volverGestion() {
+   635→  showView(state.vistaAnterior || 'mis-puntos');
+   636→}
+   637→
+   638→function renderGestion(p) {
+   639→  asegurarDemo(p);
+   640→  const t = TIPOS[p.tipo];
+   641→  const g = p.gestion;
+   642→  const demo = p._demo;
+   643→
+   644→  const kpis = p.tipo === 'solinera' ? `
+   645→    ${kpiCard('amarillo', 'fa-battery-three-quarters', fmtNum(g.kwhHoy) + ' kWh', 'Energía vendida hoy')}
+   646→    ${kpiCard('azul', 'fa-mobile-screen', fmtNum(g.sesionesHoy), 'Sesiones de carga')}
+   647→    ${kpiCard('tinta', 'fa-coins', fmtCUP(g.ingresosHoy), 'Ingresos del día')}
+   648→    ${kpiCard('rojo', 'fa-charging-station', `${g.pistas.filter((x) => x.estado === 'ocupada').length}/${g.pistas.length}`, 'Pistas ocupadas')}
+   649→  ` : p.tipo === 'servicentro' ? `
+   650→    ${kpiCard('rojo', 'fa-gas-pump', fmtNum(g.litrosHoy) + ' L', 'Combustible vendido hoy')}
+   651→    ${kpiCard('amarillo', 'fa-receipt', fmtNum(g.transaccionesHoy), 'Transacciones')}
+   652→    ${kpiCard('tinta', 'fa-coins', fmtCUP(g.ingresosHoy), 'Ingresos del día')}
+   653→    ${kpiCard('azul', 'fa-database', Math.round(g.tanques.reduce((a, x) => a + x.nivel / x.capacidad, 0) / g.tanques.length * 100) + '%', 'Nivel promedio de tanques')}
+   654→  ` : `
+   655→    ${kpiCard('azul', 'fa-fire-flame-simple', fmtNum(g.biodigestores.reduce((a, x) => a + x.produccionHoy, 0)) + ' m³', 'Producción de hoy')}
+   656→    ${kpiCard('amarillo', 'fa-cubes', fmtNum(g.m3VendidosHoy) + ' m³', 'Volumen vendido')}
+   657→    ${kpiCard('tinta', 'fa-coins', fmtCUP(g.ingresosHoy), 'Ingresos del día')}
+   658→    ${kpiCard('rojo', 'fa-users', fmtNum(g.clientesHoy), 'Clientes atendidos')}
+   659→  `;
+   660→
+   661→  const btnPrincipal = p.tipo === 'solinera'
+   662→    ? `<button class="btn btn-amarillo" onclick="__app.abrirCobro('${p.id}')"><i class="fa-solid fa-bolt"></i> Registrar carga</button>`
+   663→    : `<button class="btn btn-amarillo" onclick="__app.abrirCobro('${p.id}')"><i class="fa-solid fa-cash-register"></i> Registrar venta</button>`;
+   664→
+   665→  const moduloCentral = p.tipo === 'solinera'
+   666→    ? panelPistas(p)
+   667→    : p.tipo === 'servicentro'
+   668→      ? panelTanques(p) + panelDispensadores(p)
+   669→      : panelBiodigestores(p) + panelVentasBiogas(p);
+   670→
+   671→  $('#gestionContenido').innerHTML = `
+   672→    <div class="gest-wrap">
+   673→      <div class="gest-cab">
+   674→        <div class="gest-izq">
+   675→          <button class="btn btn-outline btn-mini gest-volver" onclick="__app.volverGestion()"><i class="fa-solid fa-arrow-left"></i> Volver</button>
+   676→          <div class="gest-titulo-row">
+   677→            <h2 class="gest-titulo">${esc(p.nombre)}</h2>
+   678→            <span class="badge-tipo ${p.tipo}"><i class="fa-solid ${t.icono}"></i> ${t.label}</span>
+   679→            <span class="pill-estado ${p.estado}">${estadoLabel(p.estado)}</span>
+   680→            <span class="badge-tipo" style="background:#FFF4DC;color:#8A5D00"><i class="fa-solid fa-user-shield"></i> Módulo interno</span>
+   681→          </div>
+   682→          <div class="gest-sub"><i class="fa-solid fa-location-dot"></i> ${esc(p.direccion)} · ${esc(p.provincia)} · <i class="fa-regular fa-clock"></i> ${esc(p.horario)}</div>
+   683→        </div>
+   684→        <div style="display:flex;gap:10px;flex-wrap:wrap">
+   685→          ${btnPrincipal}
+   686→          <button class="btn btn-outline" onclick="__app.irAlPunto('${p.id}')"><i class="fa-solid fa-map-location-dot"></i> Ver en el mapa</button>
+   687→        </div>
+   688→      </div>
+   689→
+   690→      <div class="kpi-grid">${kpis}</div>
+   691→
+   692→      <div class="gest-grid">
+   693→        <div>${moduloCentral}</div>
+   694→        <div>
+   695→          ${panelChart(demo)}
+   696→          ${panelTarifario(p)}
+   697→        </div>
+   698→      </div>
+   699→
+   700→      ${panelMovimientos(demo, p)}
+   701→    </div>
+   702→  `;
+   703→}
+   704→
+   705→const kpiCard = (color, icono, num, label) => `
+   706→  <div class="kpi-card">
+   707→    <span class="kpi-ic ${color}"><i class="fa-solid ${icono}"></i></span>
+   708→    <div><div class="kpi-num">${num}</div><div class="kpi-label">${label}</div></div>
+   709→  </div>
+   710→`;
+   711→
+   712→/* --- Panel: pistas de carga (solinera) --- */
+   713→function panelPistas(p) {
+   714→  const g = p.gestion;
+   715→  const filas = g.pistas.map((pista) => {
+   716→    const accion = pista.estado === 'libre'
+   717→      ? `<button class="btn btn-azul btn-mini" onclick="__app.abrirCobro('${p.id}','${pista.id}')"><i class="fa-solid fa-bolt"></i> Registrar carga</button>`
+   718→      : pista.estado === 'ocupada'
+   719→        ? `<button class="btn btn-outline btn-mini" onclick="__app.liberarPista('${p.id}','${pista.id}')"><i class="fa-solid fa-user-slash"></i> Liberar</button>`
+   720→        : `<button class="btn btn-outline btn-mini" onclick="__app.habilitarPista('${p.id}','${pista.id}')"><i class="fa-solid fa-screwdriver-wrench"></i> Habilitar</button>`;
+   721→    return `
+   722→      <tr>
+   723→        <td><strong>${pista.nombre}</strong></td>
+   724→        <td><span class="pill-estado ${pista.estado}">${estadoLabel(pista.estado)}</span></td>
+   725→        <td>${pista.dispositivo ? esc(pista.dispositivo) : '—'}</td>
+   726→        <td>${pista.potencia} W</td>
+   727→        <td>${pista.inicio || '—'}</td>
+   728→        <td>${pista.minRestantes ? pista.minRestantes + ' min' : '—'}</td>
+   729→        <td class="num">${pista.cobroAcum ? fmtCUP(pista.cobroAcum) : '—'}</td>
+   730→        <td><div class="acciones-cell">${accion}</div></td>
+   731→      </tr>
+   732→    `;
+   733→  }).join('');
+   734→
+   735→  return `
+   736→    <div class="panel">
+   737→      <div class="panel-titulo">
+   738→        <h3><i class="fa-solid fa-charging-station icono-amarillo"></i> Pistas de carga</h3>
+   739→        <button class="btn btn-amarillo btn-mini" onclick="__app.abrirCobro('${p.id}')"><i class="fa-solid fa-plus"></i> Nueva carga</button>
+   740→      </div>
+   741→      <div class="tabla-scroll">
+   742→        <table class="tabla">
+   743→          <thead><tr><th>Pista</th><th>Estado</th><th>Dispositivo</th><th>Potencia</th><th>Inicio</th><th>Restante</th><th>Cobro acumulado</th><th>Acciones</th></tr></thead>
+   744→          <tbody>${filas}</tbody>
+   745→        </table>
+   746→      </div>
+   747→    </div>
+   748→  `;
+   749→}
+   750→
+   751→/* --- Panel: tanques (servicentro) --- */
+   752→function panelTanques(p) {
+   753→  const colores = { 'Gasolina 90': '#E23B3B', 'Gasolina 95': '#B02424', 'Diésel': '#1B2740' };
+   754→  const cards = p.gestion.tanques.map((tanque) => {
+   755→    const pct = Math.round(tanque.nivel / tanque.capacidad * 100);
+   756→    return `
+   757→      <div class="tanque-card">
+   758→        <div class="tanque-cab">
+   759→          <span class="tanque-nombre">${tanque.tipo}</span>
+   760→          <span class="tanque-precio">${tanque.precio} CUP/L</span>
+   761→        </div>
+   762→        <div class="tanque-bar"><div class="tanque-fill" style="width:${pct}%;background:${colores[tanque.tipo] || '#1E63C9'}"></div></div>
+   763→        <div class="tanque-nivel"><span>${fmtNum(tanque.nivel)} L</span><strong>${pct}%</strong></div>
+   764→      </div>
+   765→    `;
+   766→  }).join('');
+   767→
+   768→  return `
+   769→    <div class="panel">
+   770→      <div class="panel-titulo"><h3><i class="fa-solid fa-database icono-rojo"></i> Tanques de combustible</h3></div>
+   771→      <div class="tanque-grid">${cards}</div>
+   772→    </div>
+   773→  `;
+   774→}
+   775→
+   776→function panelDispensadores(p) {
+   777→  const filas = p.gestion.dispensadores.map((d) => `
+   778→    <tr>
+   779→      <td><strong>${d.nombre}</strong></td>
+   780→      <td>${d.combustible}</td>
+   781→      <td><span class="pill-estado activo">${d.estado}</span></td>
+   782→      <td class="num">${fmtNum(d.litrosHoy)} L</td>
+   783→      <td class="num">${fmtCUP(d.ingresosHoy)}</td>
+   784→    </tr>
+   785→  `).join('');
+   786→
+   787→  return `
+   788→    <div class="panel">
+   789→      <div class="panel-titulo"><h3><i class="fa-solid fa-gas-pump icono-rojo"></i> Dispensadores</h3></div>
+   790→      <div class="tabla-scroll">
+   791→        <table class="tabla">
+   792→          <thead><tr><th>Dispensador</th><th>Combustible</th><th>Estado</th><th>Ventas hoy</th><th>Ingresos hoy</th></tr></thead>
+   793→          <tbody>${filas}</tbody>
+   794→        </table>
+   795→      </div>
+   796→    </div>
+   797→  `;
+   798→}
+   799→
+   800→/* --- Panel: biodigestores (biogás) --- */
+   801→function panelBiodigestores(p) {
+   802→  const cards = p.gestion.biodigestores.map((b) => `
+   803→    <div class="bio-card">
+   804→      <div class="bio-nombre"><span>${esc(b.nombre)}</span><span class="pill-estado activo">${estadoLabel(b.estado)}</span></div>
+   805→      <div class="bio-num">${b.produccionHoy} <small>m³ producidos hoy</small></div>
+   806→      <div class="bio-meta"><i class="fa-solid fa-gauge-high"></i> Capacidad del digestor: ${b.capacidad} m³</div>
+   807→      <div class="progress"><div class="progress-bar" style="width:${Math.round(b.produccionHoy / b.capacidad * 100)}%"></div></div>
+   808→    </div>
+   809→  `).join('');
+   810→
+   811→  return `
+   812→    <div class="panel">
+   813→      <div class="panel-titulo"><h3><i class="fa-solid fa-fire-flame-simple icono-azul"></i> Biodigestores</h3></div>
+   814→      <div class="bio-grid">${cards}</div>
+   815→    </div>
+   816→  `;
+   817→}
+   818→
+   819→function panelVentasBiogas(p) {
+   820→  const demo = p._demo;
+   821→  const filas = demo.movimientos.slice(0, 4).map((m) => `
+   822→    <tr><td><strong>${esc(m.concepto.replace('Venta de biogás – ', ''))}</strong></td><td class="num">${m.cantidad}</td><td class="num">${fmtCUP(m.total)}</td></tr>
+   823→  `).join('');
+   824→  return `
+   825→    <div class="panel">
+   826→      <div class="panel-titulo"><h3><i class="fa-solid fa-truck-ramp-box icono-azul"></i> Entregas recientes</h3></div>
+   827→      <div class="tabla-scroll">
+   828→        <table class="tabla" style="min-width:340px">
+   829→          <thead><tr><th>Cliente / destino</th><th>Volumen</th><th>Importe</th></tr></thead>
+   830→          <tbody>${filas}</tbody>
+   831→        </table>
+   832→      </div>
+   833→    </div>
+   834→  `;
+   835→}
+   836→
+   837→/* --- Panel: gráfico últimos 7 días --- */
+   838→function panelChart(demo) {
+   839→  const max = Math.max(...demo.chart.map((c) => c.valor), 1);
+   840→  const barras = demo.chart.map((c) => `
+   841→    <div class="barra-col ${c.hoy ? 'hoy' : ''}">
+   842→      <span class="barra-valor">${fmtCompacto(c.valor)}</span>
+   843→      <div class="barra ${c.hoy ? 'hoy' : ''}" style="height:${Math.max(6, c.valor / max * 100)}%" title="${c.dia}: ${fmtCUP(c.valor)}"></div>
+   844→      <span class="barra-label">${c.dia}</span>
+   845→    </div>
+   846→  `).join('');
+   847→
+   848→  return `
+   849→    <div class="panel">
+   850→      <div class="panel-titulo"><h3><i class="fa-solid fa-chart-column icono-azul"></i> Ingresos últimos 7 días</h3></div>
+   851→      <div class="chart-cab"><span>Importes en CUP</span><span><span class="dot" style="background:var(--amarillo)"></span> hoy</span></div>
+   852→      <div class="chart-barras">${barras}</div>
+   853→    </div>
+   854→  `;
+   855→}
+   856→
+   857→/* --- Panel: tarifario y servicios --- */
+   858→function panelTarifario(p) {
+   859→  const t = TIPOS[p.tipo];
+   860→  const filas = [
+   861→    [t.tarifaLabel, `${p.tarifa.valor} CUP / ${p.tarifa.unidad}`],
+   862→    ['Horario de atención', esc(p.horario)],
+   863→    ['Provincia', esc(p.provincia)],
+   864→    ...p.servicios.map((s) => [s, '<i class="fa-solid fa-check icono-azul"></i>'])
+   865→  ];
+   866→  return `
+   867→    <div class="panel">
+   868→      <div class="panel-titulo"><h3><i class="fa-solid fa-file-invoice-dollar icono-azul"></i> Tarifario del punto</h3></div>
+   869→      <div class="tarifario">
+   870→        ${filas.map(([k, v]) => `<div class="tarifario-fila"><span>${k}</span><span class="tarifario-valor">${v}</span></div>`).join('')}
+   871→      </div>
+   872→    </div>
+   873→  `;
+   874→}
+   875→
+   876→/* --- Panel: movimientos --- */
+   877→function panelMovimientos(demo, p) {
+   878→  const filas = demo.movimientos.map((m) => `
+   879→    <tr>
+   880→      <td>${m.hora}</td>
+   881→      <td>${esc(m.concepto)}</td>
+   882→      <td class="num">${m.cantidad}</td>
+   883→      <td>${m.tarifa}</td>
+   884→      <td class="num">${fmtCUP(m.total)}</td>
+   885→    </tr>
+   886→  `).join('');
+   887→
+   888→  return `
+   889→    <div class="panel">
+   890→      <div class="panel-titulo"><h3><i class="fa-solid fa-clock-rotate-left icono-azul"></i> Movimientos de hoy</h3>
+   891→        <span class="nota">${demo.movimientos.length} operaciones registradas</span></div>
+   892→      <div class="tabla-scroll">
+   893→        <table class="tabla">
+   894→          <thead><tr><th>Hora</th><th>Concepto</th><th>Cantidad</th><th>Tarifa</th><th>Importe</th></tr></thead>
+   895→          <tbody>${filas}</tbody>
+   896→        </table>
+   897→      </div>
+   898→    </div>
+   899→  `;
+   900→}
+   901→
+   902→/* ------------------ Registrar carga / venta (modal) ------------------ */
+   903→
+   904→function abrirCobro(puntoId, pistaId = null) {
+   905→  const p = PUNTOS.find((x) => x.id === puntoId);
+   906→  if (!p) return;
+   907→  const g = p.gestion;
+   908→  const C = window.__appContext;
+   909→  C.punto = p;
+   910→  C.pistaId = pistaId;
+   911→
+   912→  if (p.tipo === 'solinera') {
+   913→    $('#cobroTitulo').innerHTML = '<i class="fa-solid fa-bolt icono-amarillo"></i> Registrar carga';
+   914→    const libres = g.pistas.filter((x) => x.estado === 'libre');
+   915→    if (!libres.length && !pistaId) {
+   916→      toast('No hay pistas libres en este momento', 'rojo');
+   917→      return;
+   918→    }
+   919→    const opciones = libres.map((x) => `<option value="${x.id}">${x.nombre} (${x.potencia} W)</option>`).join('');
+   920→    $('#cobroCuerpo').innerHTML = `
+   921→      <div class="campo" style="margin-bottom:12px">
+   922→        <label>Pista</label>
+   923→        <select id="cbPista">${opciones}</select>
+   924→      </div>
+   925→      <div class="campo" style="margin-bottom:12px">
+   926→        <label>Dispositivo</label>
+   927→        <input type="text" id="cbDispositivo" placeholder="Ej.: Teléfono – Samsung" value="Teléfono móvil" />
+   928→      </div>
+   929→      <div class="campo" style="margin-bottom:12px">
+   930→        <label>Duración de la carga (minutos)</label>
+   931→        <input type="number" id="cbMinutos" min="5" step="5" value="30" ${p.tarifa.unidad === 'sesión' ? 'disabled' : ''} />
+   932→      </div>
+   933→      <div class="campo" style="margin-bottom:16px">
+   934→        <label>Cobro estimado</label>
+   935→        <div class="kpi-num" id="cbTotal" style="font-size:26px">${fmtCUP(p.tarifa.unidad === 'sesión' ? p.tarifa.valor : 15)}</div>
+   936→      </div>
+   937→      <div class="form-acciones">
+   938→        <button class="btn btn-outline" data-cerrar-modal>Cancelar</button>
+   939→        <button class="btn btn-azul" onclick="__app.confirmarCobro()"><i class="fa-solid fa-circle-check"></i> Registrar y ocupar pista</button>
+   940→      </div>
+   941→    `;
+   942→    const calcular = () => {
+   943→      if (p.tarifa.unidad === 'sesión') return;
+   944→      const pist = g.pistas.find((x) => x.id === $('#cbPista').value);
+   945→      const min = Math.max(5, parseInt($('#cbMinutos').value || '0', 10));
+   946→      const kwh = (pist.potencia * min / 60) / 1000;
+   947→      $('#cbTotal').textContent = fmtCUP(Math.max(1, Math.round(kwh * p.tarifa.valor)));
+   948→    };
+   949→    $('#cbPista').addEventListener('change', calcular);
+   950→    $('#cbMinutos').addEventListener('input', calcular);
+   951→  } else if (p.tipo === 'servicentro') {
+   952→    $('#cobroTitulo').innerHTML = '<i class="fa-solid fa-cash-register icono-rojo"></i> Registrar venta de combustible';
+   953→    $('#cobroCuerpo').innerHTML = `
+   954→      <div class="campo" style="margin-bottom:12px">
+   955→        <label>Combustible</label>
+   956→        <select id="cbTanque">${g.tanques.map((x) => `<option value="${x.id}">${x.tipo} — ${x.precio} CUP/L (${fmtNum(x.nivel)} L)</option>`).join('')}</select>
+   957→      </div>
+   958→      <div class="campo" style="margin-bottom:12px">
+   959→        <label>Cantidad de litros</label>
+   960→        <input type="number" id="cbLitros" min="1" value="10" />
+   961→      </div>
+   962→      <div class="campo" style="margin-bottom:16px">
+   963→        <label>Cobro total</label>
+   964→        <div class="kpi-num" id="cbTotal" style="font-size:26px">${fmtCUP(10 * g.tanques[0].precio)}</div>
+   965→      </div>
+   966→      <div class="form-acciones">
+   967→        <button class="btn btn-outline" data-cerrar-modal>Cancelar</button>
+   968→        <button class="btn btn-rojo" onclick="__app.confirmarCobro()"><i class="fa-solid fa-circle-check"></i> Cobrar y descontar tanque</button>
+   969→      </div>
+   970→    `;
+   971→    const calcular = () => {
+   972→      const tanque = g.tanques.find((x) => x.id === $('#cbTanque').value);
+   973→      const litros = Math.max(0, parseFloat($('#cbLitros').value || '0'));
+   974→      $('#cbTotal').textContent = fmtCUP(Math.round(litros * tanque.precio));
+   975→    };
+   976→    $('#cbTanque').addEventListener('change', calcular);
+   977→    $('#cbLitros').addEventListener('input', calcular);
+   978→  } else {
+   979→    $('#cobroTitulo').innerHTML = '<i class="fa-solid fa-fire-flame-simple icono-azul"></i> Registrar venta de biogás';
+   980→    $('#cobroCuerpo').innerHTML = `
+   981→      <div class="campo" style="margin-bottom:12px">
+   982→        <label>Cliente / destino</label>
+   983→        <input type="text" id="cbCliente" placeholder="Ej.: Cafetería El Sol" value="Cliente local" />
+   984→      </div>
+   985→      <div class="campo" style="margin-bottom:12px">
+   986→        <label>Volumen (m³)</label>
+   987→        <input type="number" id="cbM3" min="1" step="0.5" value="5" />
+   988→      </div>
+   989→      <div class="campo" style="margin-bottom:16px">
+   990→        <label>Cobro total</label>
+   991→        <div class="kpi-num" id="cbTotal" style="font-size:26px">${fmtCUP(5 * p.tarifa.valor)}</div>
+   992→      </div>
+   993→      <div class="form-acciones">
+   994→        <button class="btn btn-outline" data-cerrar-modal>Cancelar</button>
+   995→        <button class="btn btn-azul" onclick="__app.confirmarCobro()"><i class="fa-solid fa-circle-check"></i> Cobrar volumen</button>
+   996→      </div>
+   997→    `;
+   998→    $('#cbM3').addEventListener('input', () => {
+   999→      const m3 = Math.max(0, parseFloat($('#cbM3').value || '0'));
+  1000→      $('#cbTotal').textContent = fmtCUP(Math.round(m3 * p.tarifa.valor));
+  1001→    });
+  1002→  }
+  1003→
+  1004→  abrirModal('#modalCobro');
+  1005→}
+  1006→
+  1007→function confirmarCobro() {
+  1008→  const C = window.__appContext;
+  1009→  const p = C.punto;
+  1010→  if (!p) return;
+  1011→  const g = p.gestion;
+  1012→  const demo = p._demo;
+  1013→  let total = 0;
+  1014→
+  1015→  if (p.tipo === 'solinera') {
+  1016→    const pista = g.pistas.find((x) => x.id === $('#cbPista').value);
+  1017→    const dispositivo = $('#cbDispositivo').value.trim() || 'Dispositivo';
+  1018→    const minutos = Math.max(5, parseInt($('#cbMinutos').value || '30', 10));
+  1019→    const energia = (pista.potencia * minutos / 60) / 1000;
+  1020→    total = p.tarifa.unidad === 'sesión'
+  1021→      ? p.tarifa.valor
+  1022→      : Math.max(1, Math.round(energia * p.tarifa.valor));
+  1023→
+  1024→    pista.estado = 'ocupada';
+  1025→    pista.dispositivo = `${dispositivo}`;
+  1026→    pista.inicio = horaActual();
+  1027→    pista.minRestantes = minutos;
+  1028→    pista.cobroAcum = total;
+  1029→    g.kwhHoy += energia;
+  1030→    g.sesionesHoy += 1;
+  1031→    g.ingresosHoy += total;
+  1032→    demo.movimientos.unshift({
+  1033→      hora: horaActual(),
+  1034→      concepto: `Carga de ${dispositivo} – ${pista.nombre}`,
+  1035→      cantidad: `${minutos} min`,
+  1036→      tarifa: `${p.tarifa.valor} CUP / ${p.tarifa.unidad}`,
+  1037→      total
+  1038→    });
+  1039→    toast(`Carga registrada en ${pista.nombre}: ${fmtCUP(total)}`);
+  1040→  } else if (p.tipo === 'servicentro') {
+  1041→    const tanque = g.tanques.find((x) => x.id === $('#cbTanque').value);
+  1042→    const litros = Math.max(0, parseFloat($('#cbLitros').value || '0'));
+  1043→    if (litros > tanque.nivel) { toast('El tanque no tiene suficiente combustible', 'rojo'); return; }
+  1044→    total = Math.round(litros * tanque.precio);
+  1045→    tanque.nivel = Math.max(0, tanque.nivel - litros);
+  1046→    g.litrosHoy += litros;
+  1047→    g.ingresosHoy += total;
+  1048→    g.transaccionesHoy += 1;
+  1049→    const dispensador = g.dispensadores.find((d) => d.combustible === tanque.tipo);
+  1050→    if (dispensador) { dispensador.litrosHoy += litros; dispensador.ingresosHoy += total; }
+  1051→    demo.movimientos.unshift({
+  1052→      hora: horaActual(),
+  1053→      concepto: `Venta de ${tanque.tipo}`,
+  1054→      cantidad: `${litros} L`,
+  1055→      tarifa: `${tanque.precio} CUP / L`,
+  1056→      total
+  1057→    });
+  1058→    toast(`Venta registrada: ${litros} L de ${tanque.tipo} por ${fmtCUP(total)}`);
+  1059→  } else {
+  1060→    const cliente = $('#cbCliente').value.trim() || 'Cliente local';
+  1061→    const m3 = Math.max(0, parseFloat($('#cbM3').value || '0'));
+  1062→    total = Math.round(m3 * p.tarifa.valor);
+  1063→    g.m3VendidosHoy += m3;
+  1064→    g.ingresosHoy += total;
+  1065→    g.clientesHoy += 1;
+  1066→    demo.movimientos.unshift({
+  1067→      hora: horaActual(),
+  1068→      concepto: `Venta de biogás – ${cliente}`,
+  1069→      cantidad: `${m3} m³`,
+  1070→      tarifa: `${p.tarifa.valor} CUP / m³`,
+  1071→      total
+  1072→    });
+  1073→    toast(`Venta registrada: ${m3} m³ por ${fmtCUP(total)}`);
+  1074→  }
+  1075→
+  1076→  cerrarModal('#modalCobro');
+  1077→  renderGestion(p);
+  1078→}
+  1079→
+  1080→function liberarPista(puntoId, pistaId) {
+  1081→  const p = PUNTOS.find((x) => x.id === puntoId);
+  1082→  const pista = p && p.gestion.pistas.find((x) => x.id === pistaId);
+  1083→  if (!pista) return;
+  1084→  pista.estado = 'libre';
+  1085→  pista.dispositivo = null;
+  1086→  pista.inicio = null;
+  1087→  pista.minRestantes = 0;
+  1088→  pista.cobroAcum = 0;
+  1089→  toast(`${pista.nombre} liberada`);
+  1090→  renderGestion(p);
+  1091→}
+  1092→
+  1093→function habilitarPista(puntoId, pistaId) {
+  1094→  const p = PUNTOS.find((x) => x.id === puntoId);
+  1095→  const pista = p && p.gestion.pistas.find((x) => x.id === pistaId);
+  1096→  if (!pista) return;
+  1097→  pista.estado = 'libre';
+  1098→  toast(`${pista.nombre} reparada y disponible`, 'amarillo');
+  1099→  renderGestion(p);
+  1100→}
+  1101→
+  1102→/* ------------------------- Añadir punto (Pro) ---------------------- */
+  1103→
+  1104→function initMiniMapa() {
+  1105→  if (typeof L === 'undefined') return;
+  1106→  if (!miniMapa.mapa) {
+  1107→    miniMapa.mapa = L.map('miniMapa', { scrollWheelZoom: false }).setView(PROVINCIAS[0].coords, 9);
+  1108→    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+  1109→      maxZoom: 18,
+  1110→      attribution: 'Tiles &copy; <a href="https://www.esri.com">Esri</a> &mdash; Source: Esri, DeLorme, NAVTEQ, USGS'
+  1111→    }).addTo(miniMapa.mapa);
+  1112→    miniMapa.mapa.on('click', (e) => colocarMarcadorMini([e.latlng.lat, e.latlng.lng]));
+  1113→  }
+  1114→}
+  1115→
+  1116→function colocarMarcadorMini(coords) {
+  1117→  if (!miniMapa.mapa) return;
+  1118→  miniMapa.coords = coords;
+  1119→  if (miniMapa.marcador) {
+  1120→    miniMapa.marcador.setLatLng(coords);
+  1121→  } else {
+  1122→    miniMapa.marcador = L.marker(coords, { draggable: true }).addTo(miniMapa.mapa);
+  1123→    miniMapa.marcador.on('dragend', () => {
+  1124→      const ll = miniMapa.marcador.getLatLng();
+  1125→      miniMapa.coords = [ll.lat, ll.lng];
+  1126→      actualizarCoordsInfo();
+  1127→    });
+  1128→  }
+  1129→  actualizarCoordsInfo();
+  1130→}
+  1131→
+  1132→function actualizarCoordsInfo() {
+  1133→  if (miniMapa.coords) {
+  1134→    $('#coordsInfo').textContent = `Lat ${miniMapa.coords[0].toFixed(4)} · Lon ${miniMapa.coords[1].toFixed(4)}`;
+  1135→  }
+  1136→}
+  1137→
+  1138→function abrirAnadirPunto() {
+  1139→  if (state.modo !== 'pro') { toast('Necesitas el modo Pro para publicar puntos', 'rojo'); return; }
+  1140→  $('#formAnadir').reset();
+  1141→  $('#fProvincia').innerHTML = PROVINCIAS.map((p) => `<option value="${p.nombre}">${p.nombre}</option>`).join('');
+  1142→  actualizarUnidadTarifa();
+  1143→  abrirModal('#modalAnadir');
+  1144→  initMiniMapa();
+  1145→  if (miniMapa.mapa) {
+  1146→    setTimeout(() => {
+  1147→      miniMapa.mapa.invalidateSize();
+  1148→      colocarMarcadorMini(PROVINCIAS[0].coords);
+  1149→      miniMapa.mapa.setView(PROVINCIAS[0].coords, 9);
+  1150→    }, 80);
+  1151→  }
+  1152→}
+  1153→
+  1154→function actualizarUnidadTarifa() {
+  1155→  const tipo = document.querySelector('input[name="tipo"]:checked').value;
+  1156→  const unidad = { solinera: 'sesión', servicentro: 'litro', biogas: 'm³' }[tipo];
+  1157→  $('#fTarifaUnidad').textContent = `CUP / ${unidad}`;
+  1158→  const sugerencias = { solinera: 25, servicentro: 132, biogas: 16 };
+  1159→  $('#fTarifa').value = sugerencias[tipo];
+  1160→}
+  1161→
+  1162→$('#fTipo').addEventListener('change', actualizarUnidadTarifa);
+  1163→
+  1164→$('#fProvincia').addEventListener('change', (e) => {
+  1165→  const prov = PROVINCIAS.find((p) => p.nombre === e.target.value);
+  1166→  if (prov && miniMapa.mapa) {
+  1167→    colocarMarcadorMini(prov.coords);
+  1168→    miniMapa.mapa.setView(prov.coords, 9);
+  1169→  }
+  1170→});
+  1171→
+  1172→$('#formAnadir').addEventListener('submit', (e) => {
+  1173→  e.preventDefault();
+  1174→  const tipo = document.querySelector('input[name="tipo"]:checked').value;
+  1175→  const nombre = $('#fNombre').value.trim();
+  1176→  const provincia = $('#fProvincia').value;
+  1177→  const direccion = $('#fDireccion').value.trim();
+  1178→  const tarifa = parseFloat($('#fTarifa').value);
+  1179→
+  1180→  if (!nombre || !direccion || !miniMapa.coords) {
+  1181→    toast('Completa los campos obligatorios y marca la ubicación', 'rojo');
+  1182→    return;
+  1183→  }
+  1184→
+  1185→  const unidad = { solinera: 'sesión', servicentro: 'litro', biogas: 'm³' }[tipo];
+  1186→  const serviciosPorTipo = {
+  1187→    solinera: ['Teléfonos', 'Power banks'],
+  1188→    servicentro: ['Gasolina 90', 'Diésel'],
+  1189→    biogas: ['Venta de biogás']
+  1190→  };
+  1191→
+  1192→  const nuevo = {
+  1193→    id: 'usr-' + Date.now(),
+  1194→    nombre,
+  1195→    tipo,
+  1196→    creadoPorMi: true,
+  1197→    provincia,
+  1198→    coords: miniMapa.coords,
+  1199→    direccion,
+  1200→    estado: 'operativo',
+  1201→    horario: $('#fHorario').value.trim() || '24 horas',
+  1202→    descripcion: $('#fDescripcion').value.trim() || `Punto de ${TIPOS[tipo].label.toLowerCase()} publicado por ${USUARIO_PRO.nombre} a través de EcoPuntos.`,
+  1203→    servicios: serviciosPorTipo[tipo],
+  1204→    tarifa: { concepto: TIPOS[tipo].tarifaLabel, valor: tarifa, unidad },
+  1205→    gestion: tipo === 'solinera'
+  1206→      ? gestionSolinera([
+  1207→          { id: 'p1', nombre: 'Pista 1', estado: 'libre', dispositivo: null, potencia: 20, inicio: null, minRestantes: 0, cobroAcum: 0 },
+  1208→          { id: 'p2', nombre: 'Pista 2', estado: 'libre', dispositivo: null, potencia: 20, inicio: null, minRestantes: 0, cobroAcum: 0 }
+  1209→        ])
+  1210→      : tipo === 'servicentro' ? gestionServicentro() : gestionBiogas()
+  1211→  };
+  1212→
+  1213→  PUNTOS.push(nuevo);
+  1214→  state.customPoints.push(nuevo);
+  1215→  persistir();
+  1216→  cerrarModal('#modalAnadir');
+  1217→
+  1218→  renderHeroStats();
+  1219→  renderChips();
+  1220→  refrescarMarcadores();
+  1221→  renderLista();
+  1222→  irAlPunto(nuevo.id);
+  1223→  toast(`«${nombre}» publicado en el mapa`, 'amarillo');
+  1224→});
+  1225→
+  1226→/* ----------------------------- Cursos ------------------------------ */
+  1227→
+  1228→/* Lista efectiva de cursos: base del prototipo + creaciones/ediciones/
+  1229→   eliminaciones hechas por el administrador. */
+  1230→function cursosEfectivos() {
+  1231→  const base = CURSOS
+  1232→    .filter((c) => !state.cursosEliminados.includes(c.id))
+  1233→    .map((c) => (state.cursosEditados[c.id] ? { ...c, ...state.cursosEditados[c.id] } : c));
+  1234→  return [...base, ...state.customCursos];
+  1235→}
+  1236→
+  1237→function renderChipsCursos() {
+  1238→  const defs = [
+  1239→    ['todos', 'fa-layer-group', 'Todos'],
+  1240→    ['solar', 'fa-sun', 'Solar'],
+  1241→    ['combustible', 'fa-gas-pump', 'Combustible'],
+  1242→    ['biogas', 'fa-fire-flame-simple', 'Biogás'],
+  1243→    ['gestion', 'fa-chart-line', 'Gestión']
+  1244→  ];
+  1245→  $('#chipsCursos').innerHTML = defs.map(([key, icono, label]) => {
+  1246→    const activo = state.filtroCursos === key;
+  1247→    const clase = key === 'todos' ? 'chip-activo-todos' : key === 'solar' ? 'chip-activo-solinera' : key === 'combustible' ? 'chip-activo-servicentro' : key === 'biogas' ? 'chip-activo-biogas' : 'chip-activo-todos';
+  1248→    return `<button class="chip ${activo ? clase : ''}" data-curso-filtro="${key}"><i class="fa-solid ${icono}"></i> ${label}</button>`;
+  1249→  }).join('');
+  1250→}
+  1251→
+  1252→$('#chipsCursos').addEventListener('click', (e) => {
+  1253→  const chip = e.target.closest('[data-curso-filtro]');
+  1254→  if (!chip) return;
+  1255→  state.filtroCursos = chip.dataset.cursoFiltro;
+  1256→  renderChipsCursos();
+  1257→  renderCursos();
+  1258→});
+  1259→
+  1260→function renderCursos() {
+  1261→  const lista = cursosEfectivos().filter((c) => state.filtroCursos === 'todos' || c.tipo === state.filtroCursos);
+  1262→
+  1263→  if (!lista.length) {
+  1264→    $('#gridCursos').innerHTML = '<div class="empty-state"><i class="fa-solid fa-graduation-cap"></i><h3>Sin cursos</h3><p>No hay cursos en esta categoría por ahora.</p></div>';
+  1265→    return;
+  1266→  }
+  1267→
+  1268→  $('#gridCursos').innerHTML = lista.map((c) => {
+  1269→    const ct = CURSO_TIPOS[c.tipo];
+  1270→    const inscrito = !!state.inscritos[c.id];
+  1271→    const cuposRestantes = c.cupos - c.inscritos;
+  1272→    return `
+  1273→      <div class="curso-card">
+  1274→        <div class="curso-banda" style="background:${ct.color}"></div>
+  1275→        <div class="curso-cuerpo">
+  1276→          <div class="curso-card-top">
+  1277→            <span class="badge-curso" style="background:${ct.color}1c;color:${ct.color === '#F5A800' ? '#8A5D00' : ct.color}"><i class="fa-solid ${ct.icono}"></i> ${ct.label}</span>
+  1278→            ${c.destacado ? '<span class="tag-destacado"><i class="fa-solid fa-star"></i> Destacado</span>' : ''}
+  1279→            ${inscrito ? '<span class="inscrito-pill"><i class="fa-solid fa-check"></i> Inscrito</span>' : ''}
+  1280→          </div>
+  1281→          <div class="curso-titulo">${esc(c.titulo)}</div>
+  1282→          <div class="curso-desc">${esc(c.descripcion)}</div>
+  1283→          <div class="curso-meta">
+  1284→            <span><i class="fa-regular fa-clock"></i>${c.duracion} horas</span>
+  1285→            <span><i class="fa-solid fa-signal"></i>Nivel ${c.nivel}</span>
+  1286→            <span><i class="fa-solid fa-laptop"></i>${c.modalidad}</span>
+  1287→            <span><i class="fa-regular fa-calendar"></i>Inicia: ${c.inicio}</span>
+  1288→          </div>
+  1289→          <div class="curso-docente"><i class="fa-solid fa-chalkboard-user"></i> ${esc(c.docente)}</div>
+  1290→          <button class="btn-icono" data-temario="${c.id}" style="align-self:flex-start;padding-left:0"><i class="fa-solid fa-list-ul"></i> Ver temario (${c.temario.length} módulos)</button>
+  1291→          <div class="temario" id="temario-${c.id}">
+  1292→            <h4>Temario del curso</h4>
+  1293→            <ul>${c.temario.map((t) => `<li><i class="fa-solid fa-angle-right"></i> ${esc(t)}</li>`).join('')}</ul>
+  1294→          </div>
+  1295→          <div class="curso-pie">
+  1296→            ${inscrito ? `
+  1297→              <div class="curso-inscrito">
+  1298→                <div class="curso-inscrito-fila">
+  1299→                  <span class="nota">Progreso del curso</span>
+  1300→                  <span class="nota"><i class="fa-regular fa-calendar-check"></i> Te esperamos el ${c.inicio}</span>
+  1301→                </div>
+  1302→                <div class="progress"><div class="progress-bar" style="width:0%"></div></div>
+  1303→              </div>
+  1304→            ` : `
+  1305→              <div class="curso-precio ${c.precio === 0 ? 'gratis' : ''}">
+  1306→                ${c.precio === 0 ? 'Gratuito' : fmtCUP(c.precio)}
+  1307→                <small>${cuposRestantes > 0 ? cuposRestantes + ' cupos disponibles' : 'Cupos agotados'}</small>
+  1308→              </div>
+  1309→              <div class="curso-acciones">
+  1310→                <button class="btn ${c.precio === 0 ? 'btn-azul' : 'btn-amarillo'} btn-mini" data-inscribir="${c.id}" ${cuposRestantes <= 0 ? 'disabled' : ''}>
+  1311→                  <i class="fa-solid fa-pen-to-square"></i> Inscribirme
+  1312→                </button>
+  1313→              </div>
+  1314→            `}
+  1315→          </div>
+  1316→        </div>
+  1317→      </div>
+  1318→    `;
+  1319→  }).join('');
+  1320→}
+  1321→
+  1322→document.addEventListener('click', (e) => {
+  1323→  const btnTemario = e.target.closest('[data-temario]');
+  1324→  if (btnTemario) {
+  1325→    const panel = $('#temario-' + btnTemario.dataset.temario);
+  1326→    if (panel) panel.classList.toggle('abierto');
+  1327→    return;
+  1328→  }
+  1329→  const btnInscribir = e.target.closest('[data-inscribir]');
+  1330→  if (btnInscribir) {
+  1331→    const curso = cursosEfectivos().find((c) => c.id === btnInscribir.dataset.inscribir);
+  1332→    if (!curso) return;
+  1333→    state.inscritos[curso.id] = true;
+  1334→    persistir();
+  1335→    renderCursos();
+  1336→    toast(`Inscripción confirmada: «${curso.titulo}»`, 'amarillo');
+  1337→  }
+  1338→});
+  1339→
+  1340→/* ------------------- Administración de cursos ---------------------- */
+  1341→
+  1342→let cursoEditandoId = null;
+  1343→const confirmaEliminar = {};
+  1344→
+  1345→function renderAdminCursos() {
+  1346→  const cursos = cursosEfectivos();
+  1347→  const totalInscritos = cursos.reduce((a, c) => a + (c.inscritos || 0), 0);
+  1348→  const totalCupos = cursos.reduce((a, c) => a + (c.cupos || 0), 0);
+  1349→  const categorias = new Set(cursos.map((c) => c.tipo));
+  1350→
+  1351→  $('#adminCursosStats').innerHTML = `
+  1352→    ${kpiCard('amarillo', 'fa-graduation-cap', cursos.length, 'Cursos publicados')}
+  1353→    ${kpiCard('azul', 'fa-layer-group', categorias.size, 'Categorías con contenido')}
+  1354→    ${kpiCard('tinta', 'fa-users', fmtNum(totalInscritos), 'Inscripciones totales')}
+  1355→    ${kpiCard('rojo', 'fa-chair', fmtNum(totalCupos), 'Plazas ofertadas')}
+  1356→  `;
+  1357→
+  1358→  if (!cursos.length) {
+  1359→    $('#adminCursosLista').innerHTML = `
+  1360→      <div class="empty-state">
+  1361→        <i class="fa-solid fa-graduation-cap"></i>
+  1362→        <h3>No hay cursos configurados</h3>
+  1363→        <p>Usa el botón <strong>Nuevo curso</strong> para publicar el primero. Aparecerá al instante en la vista pública «Cursos».</p>
+  1364→      </div>`;
+  1365→    return;
+  1366→  }
+  1367→
+  1368→  const filas = cursos.map((c) => {
+  1369→    const ct = CURSO_TIPOS[c.tipo] || CURSO_TIPOS.gestion;
+  1370→    const ocupacion = c.cupos ? Math.min(100, Math.round((c.inscritos || 0) / c.cupos * 100)) : 0;
+  1371→    const esNuevo = String(c.id).startsWith('cur-usr');
+  1372→    return `
+  1373→      <tr>
+  1374→        <td>
+  1375→          <strong>${esc(c.titulo)}</strong>
+  1376→          <div class="admin-curso-sub"><i class="fa-solid fa-chalkboard-user"></i> ${esc(c.docente || '—')}${esNuevo ? ' · <span class="pill-estado activo">creado por el admin</span>' : ''}</div>
+  1377→        </td>
+  1378→        <td><span class="badge-curso" style="background:${ct.color}1c;color:${ct.color === '#F5A800' ? '#8A5D00' : ct.color}"><i class="fa-solid ${ct.icono}"></i> ${ct.label}</span></td>
+  1379→        <td>${esc(c.modalidad)}<div class="admin-curso-sub">Nivel ${esc(c.nivel)}</div></td>
+  1380→        <td class="num">${c.duracion} h</td>
+  1381→        <td>${esc(c.inicio)}</td>
+  1382→        <td class="num">${c.precio === 0 ? '<span class="pill-estado activo">Gratis</span>' : fmtCUP(c.precio)}</td>
+  1383→        <td style="min-width:110px">
+  1384→          <div class="admin-ocupacion"><span>${c.inscritos}/${c.cupos}</span><span>${ocupacion}%</span></div>
+  1385→          <div class="progress"><div class="progress-bar" style="width:${ocupacion}%"></div></div>
+  1386→        </td>
+  1387→        <td>${c.destacado ? '<i class="fa-solid fa-star icono-amarillo"></i>' : '<i class="fa-regular fa-star" style="color:var(--gris-suave)"></i>'}</td>
+  1388→        <td>
+  1389→          <div class="acciones-cell">
+  1390→            <button class="btn btn-azul btn-mini" onclick="__app.editarCurso('${c.id}')"><i class="fa-solid fa-pen"></i> Editar</button>
+  1391→            <button class="btn btn-outline btn-mini" title="${c.destacado ? 'Quitar destacado' : 'Marcar como destacado'}" onclick="__app.alternarDestacado('${c.id}')"><i class="fa-${c.destacado ? 'solid fa-star icono-amarillo' : 'regular fa-star'}"></i></button>
+  1392→            <button class="btn btn-outline btn-mini admin-borrar" title="Eliminar curso" onclick="__app.eliminarCurso('${c.id}', this)"><i class="fa-solid fa-trash-can"></i></button>
+  1393→          </div>
+  1394→        </td>
+  1395→      </tr>
+  1396→    `;
+  1397→  }).join('');
+  1398→
+  1399→  $('#adminCursosLista').innerHTML = `
+  1400→    <div class="panel">
+  1401→      <div class="panel-titulo">
+  1402→        <h3><i class="fa-solid fa-list-check icono-azul"></i> Catálogo de cursos</h3>
+  1403→        <span class="nota">${cursos.length} cursos · los cambios se reflejan al instante en la vista pública</span>
+  1404→      </div>
+  1405→      <div class="tabla-scroll">
+  1406→        <table class="tabla">
+  1407→          <thead><tr><th>Curso</th><th>Categoría</th><th>Modalidad</th><th>Duración</th><th>Inicio</th><th>Precio</th><th>Ocupación</th><th>Destacado</th><th>Acciones</th></tr></thead>
+  1408→          <tbody>${filas}</tbody>
+  1409→        </table>
+  1410→      </div>
+  1411→    </div>
+  1412→  `;
+  1413→}
+  1414→
+  1415→function guardarCurso(id, datos) {
+  1416→  const idx = state.customCursos.findIndex((c) => c.id === id);
+  1417→  if (idx >= 0) {
+  1418→    state.customCursos[idx] = { ...state.customCursos[idx], ...datos };
+  1419→  } else {
+  1420→    state.cursosEditados[id] = { ...(state.cursosEditados[id] || {}), ...datos };
+  1421→  }
+  1422→  persistir();
+  1423→}
+  1424→
+  1425→function restaurarBoton(btnEl) {
+  1426→  if (btnEl && btnEl.dataset.original) {
+  1427→    btnEl.innerHTML = btnEl.dataset.original;
+  1428→    btnEl.classList.remove('btn-rojo');
+  1429→  }
+  1430→}
+  1431→
+  1432→function eliminarCurso(id, btnEl) {
+  1433→  if (!confirmaEliminar[id]) {
+  1434→    confirmaEliminar[id] = setTimeout(() => {
+  1435→      delete confirmaEliminar[id];
+  1436→      restaurarBoton(btnEl);
+  1437→    }, 4000);
+  1438→    if (btnEl) {
+  1439→      btnEl.dataset.original = btnEl.innerHTML;
+  1440→      btnEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> ¿Seguro?';
+  1441→      btnEl.classList.add('btn-rojo');
+  1442→    }
+  1443→    toast('Pulsa de nuevo para confirmar la eliminación del curso', 'rojo');
+  1444→    return;
+  1445→  }
+  1446→  clearTimeout(confirmaEliminar[id]);
+  1447→  delete confirmaEliminar[id];
+  1448→  const curso = cursosEfectivos().find((c) => c.id === id);
+  1449→  if (!curso) return;
+  1450→  if (state.customCursos.some((c) => c.id === id)) {
+  1451→    state.customCursos = state.customCursos.filter((c) => c.id !== id);
+  1452→  } else {
+  1453→    state.cursosEliminados.push(id);
+  1454→    delete state.cursosEditados[id];
+  1455→  }
+  1456→  persistir();
+  1457→  renderAdminCursos();
+  1458→  renderCursos();
+  1459→  toast(`Curso eliminado: «${curso.titulo}»`);
+  1460→}
+  1461→
+  1462→function alternarDestacado(id) {
+  1463→  const curso = cursosEfectivos().find((c) => c.id === id);
+  1464→  if (!curso) return;
+  1465→  const nuevoEstado = !curso.destacado;
+  1466→  guardarCurso(id, { destacado: nuevoEstado });
+  1467→  renderAdminCursos();
+  1468→  renderCursos();
+  1469→  toast(nuevoEstado ? `«${curso.titulo}» marcado como destacado` : `«${curso.titulo}» ya no es destacado`, 'amarillo');
+  1470→}
+  1471→
+  1472→/* --- Formulario crear / editar curso --- */
+  1473→
+  1474→function filaModulo(valor) {
+  1475→  return `
+  1476→    <div class="temario-fila">
+  1477→      <span class="temario-num"></span>
+  1478→      <input type="text" class="temario-input" value="${esc(valor)}" placeholder="Describe el módulo…" />
+  1479→      <button type="button" class="temario-borrar" title="Quitar módulo" onclick="__app.quitarFilaModulo(this)"><i class="fa-solid fa-trash-can"></i></button>
+  1480→    </div>
+  1481→  `;
+  1482→}
+  1483→
+  1484→function agregarFilaModulo(valor = '') {
+  1485→  $('#temarioEditor').insertAdjacentHTML('beforeend', filaModulo(valor));
+  1486→  if (valor === '') {
+  1487→    const inputs = document.querySelectorAll('#temarioEditor .temario-input');
+  1488→    if (inputs.length) inputs[inputs.length - 1].focus();
+  1489→  }
+  1490→}
+  1491→
+  1492→function abrirCursoForm(curso) {
+  1493→  cursoEditandoId = curso ? curso.id : null;
+  1494→  $('#cursoFormTitulo').innerHTML = curso
+  1495→    ? '<i class="fa-solid fa-pen-to-square icono-azul"></i> Editar curso'
+  1496→    : '<i class="fa-solid fa-plus icono-amarillo"></i> Nuevo curso';
+  1497→  $('#cursoFormEnviar').innerHTML = curso
+  1498→    ? '<i class="fa-solid fa-floppy-disk"></i> Guardar cambios'
+  1499→    : '<i class="fa-solid fa-paper-plane"></i> Crear curso';
+  1500→  const c = curso || {};
+  1501→  $('#cTitulo').value = c.titulo || '';
+  1502→  $('#cTipo').value = c.tipo || 'gestion';
+  1503→  $('#cModalidad').value = c.modalidad || 'Presencial';
+  1504→  $('#cNivel').value = c.nivel || 'Básico';
+  1505→  $('#cDuracion').value = c.duracion != null ? c.duracion : 8;
+  1506→  $('#cInicio').value = c.inicio || '';
+  1507→  $('#cPrecio').value = c.precio != null ? c.precio : 900;
+  1508→  $('#cCupos').value = c.cupos != null ? c.cupos : 30;
+  1509→  $('#cInscritos').value = c.inscritos != null ? c.inscritos : 0;
+  1510→  $('#cDocente').value = c.docente || '';
+  1511→  $('#cDescripcion').value = c.descripcion || '';
+  1512→  $('#cDestacado').checked = !!c.destacado;
+  1513→  $('#temarioEditor').innerHTML = '';
+  1514→  const temario = c.temario && c.temario.length ? c.temario : [''];
+  1515→  temario.forEach((m) => agregarFilaModulo(m));
+  1516→  abrirModal('#modalCurso');
+  1517→  setTimeout(() => $('#cTitulo').focus(), 80);
+  1518→}
+  1519→
+  1520→function editarCurso(id) {
+  1521→  const curso = cursosEfectivos().find((c) => c.id === id);
+  1522→  if (curso) abrirCursoForm(curso);
+  1523→}
+  1524→
+  1525→$('#btnNuevoCurso').addEventListener('click', () => abrirCursoForm(null));
+  1526→$('#btnAgregarModulo').addEventListener('click', () => agregarFilaModulo());
+  1527→
+  1528→$('#formCurso').addEventListener('submit', (e) => {
+  1529→  e.preventDefault();
+  1530→  const titulo = $('#cTitulo').value.trim();
+  1531→  const descripcion = $('#cDescripcion').value.trim();
+  1532→  const duracion = parseInt($('#cDuracion').value, 10);
+  1533→  if (!titulo || !descripcion || !duracion) {
+  1534→    toast('Completa el título, la descripción y la duración del curso', 'rojo');
+  1535→    return;
+  1536→  }
+  1537→  const temario = [...document.querySelectorAll('#temarioEditor .temario-input')]
+  1538→    .map((i) => i.value.trim())
+  1539→    .filter(Boolean);
+  1540→  if (!temario.length) {
+  1541→    toast('Añade al menos un módulo al temario', 'rojo');
+  1542→    return;
+  1543→  }
+  1544→
+  1545→  const datos = {
+  1546→    titulo,
+  1547→    tipo: $('#cTipo').value,
+  1548→    descripcion,
+  1549→    duracion,
+  1550→    modalidad: $('#cModalidad').value,
+  1551→    nivel: $('#cNivel').value,
+  1552→    inicio: $('#cInicio').value.trim() || 'Por confirmar',
+  1553→    precio: Math.max(0, parseInt($('#cPrecio').value || '0', 10)),
+  1554→    cupos: Math.max(1, parseInt($('#cCupos').value || '30', 10)),
+  1555→    inscritos: Math.max(0, parseInt($('#cInscritos').value || '0', 10)),
+  1556→    docente: $('#cDocente').value.trim() || 'Equipo EcoPuntos',
+  1557→    destacado: $('#cDestacado').checked,
+  1558→    temario
+  1559→  };
+  1560→
+  1561→  if (cursoEditandoId) {
+  1562→    guardarCurso(cursoEditandoId, datos);
+  1563→    toast(`Cambios guardados: «${titulo}»`, 'amarillo');
+  1564→  } else {
+  1565→    state.customCursos.push({ id: 'cur-usr-' + Date.now(), ...datos });
+  1566→    toast(`Curso creado: «${titulo}» — ya visible en la vista pública`, 'amarillo');
+  1567→  }
+  1568→  persistir();
+  1569→  cerrarModal('#modalCurso');
+  1570→  renderAdminCursos();
+  1571→  renderCursos();
+  1572→});
+  1573→
+  1574→/* ----------------------------- Navegación -------------------------- */
+  1575→
+  1576→document.querySelectorAll('[data-nav]').forEach((el) => {
+  1577→  el.addEventListener('click', (e) => {
+  1578→    e.preventDefault();
+  1579→    const destino = el.dataset.nav;
+  1580→    if (destino === 'mis-puntos' && state.modo !== 'pro') {
+  1581→      establecerRol('pro');
+  1582→      return;
+  1583→    }
+  1584→    if (destino === 'admin-cursos' && state.modo !== 'admin') {
+  1585→      toast('Inicia sesión como administrador para configurar los cursos', 'rojo');
+  1586→      abrirModalRol();
+  1587→      return;
+  1588→    }
+  1589→    showView(destino);
+  1590→  });
+  1591→});
+  1592→
+  1593→$('#btnModo').addEventListener('click', abrirModalRol);
+  1594→$('#btnAnadirPunto').addEventListener('click', abrirAnadirPunto);
+  1595→$('#btnAnadirPunto2').addEventListener('click', abrirAnadirPunto);
+  1596→
+  1597→/* -------------------------- API pública ---------------------------- */
+  1598→
+  1599→window.__app = {
+  1600→  verDetalle,
+  1601→  abrirGestion,
+  1602→  irAlPunto,
+  1603→  volverGestion,
+  1604→  abrirCobro,
+  1605→  confirmarCobro,
+  1606→  liberarPista,
+  1607→  habilitarPista,
+  1608→  editarCurso,
+  1609→  eliminarCurso,
+  1610→  alternarDestacado,
+  1611→  quitarFilaModulo: (el) => { const fila = el.closest('.temario-fila'); if (fila) fila.remove(); }
+  1612→};
+  1613→window.__appContext = { punto: null, pistaId: null };
+  1614→
+  1615→/* ------------------------------ Init ------------------------------- */
+  1616→
+  1617→function init() {
+  1618→  cargarEstado();
+  1619→  PUNTOS.push(...state.customPoints);
+  1620→
+  1621→  renderHeroStats();
+  1622→  renderChips();
+  1623→  renderLista();
+  1624→  renderChipsCursos();
+  1625→  renderCursos();
+  1626→  aplicarSesion();
+  1627→  initMapa();
+  1628→
+  1629→  if (state.modo === 'pro') {
+  1630→    toast(`Bienvenido de nuevo, ${USUARIO_PRO.nombre}`, 'amarillo');
+  1631→    showView('mis-puntos');
+  1632→  } else if (state.modo === 'admin') {
+  1633→    toast(`Bienvenido de nuevo, ${USUARIO_ADMIN.nombre}`, 'amarillo');
+  1634→    showView('admin-cursos');
+  1635→  }
+  1636→}
+  1637→
+  1638→init();
+  1639→

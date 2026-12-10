@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EcoPuntos Cuba — Mapa de energía sostenible</title>
+  <title>EcoPuntos Cuba — Plataforma modular de energía sostenible</title>
 
   <!-- Tipografías -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -24,7 +24,7 @@
   <!-- ================= NAVBAR ================= -->
   <header class="navbar">
     <div class="nav-inner">
-      <a href="#" class="brand" data-nav="mapa">
+      <a href="#" class="brand" data-nav="landing">
         <span class="brand-logo" aria-hidden="true">
           <span class="b1"></span><span class="b2"></span><span class="b3"></span>
         </span>
@@ -32,8 +32,11 @@
       </a>
 
       <nav class="nav-links" id="navLinks">
-        <a href="#" data-nav="mapa" class="active"><i class="fa-solid fa-map-location-dot"></i> Mapa</a>
+        <a href="#" data-nav="landing" class="active"><i class="fa-solid fa-house"></i> Inicio</a>
+        <a href="#" data-nav="mapa"><i class="fa-solid fa-map-location-dot"></i> Mapa</a>
         <a href="#" data-nav="cursos"><i class="fa-solid fa-graduation-cap"></i> Cursos</a>
+        <a href="#" data-nav="inversion"><i class="fa-solid fa-handshake"></i> Inversión</a>
+        <a href="#" data-nav="modulos"><i class="fa-solid fa-cubes"></i> Módulos</a>
         <a href="#" data-nav="mis-puntos" id="navMisPuntos" class="pro-only oculto"><i class="fa-solid fa-store"></i> Mis puntos</a>
         <a href="#" data-nav="admin-cursos" id="navAdminCursos" class="admin-only oculto"><i class="fa-solid fa-user-gear"></i> Administrar cursos</a>
       </nav>
@@ -51,8 +54,114 @@
   </header>
 
   <main>
+    <!-- ================= VISTA: LANDING ================= -->
+    <section id="vista-landing" class="vista activa">
+      <div class="land-hero">
+        <div class="land-hero-txt">
+          <span class="land-badge"><i class="fa-solid fa-bolt"></i> Prototipo demo · EcoPuntos Cuba</span>
+          <h1>La energía sostenible de <span class="txt-amarillo">Cuba</span>, en un mapa y con <span class="txt-azul">módulos a la carta</span></h1>
+          <p>EcoPuntos conecta solineras, servicentros y puntos de biogás sobre un mapa real del país. El mapa es el núcleo común de la plataforma; todo lo demás —operación, facturación, formación e inversión extranjera— se contrata como módulos independientes.</p>
+          <div class="land-cta">
+            <button class="btn btn-amarillo" data-nav="mapa"><i class="fa-solid fa-map-location-dot"></i> Explorar el mapa</button>
+            <button class="btn btn-azul" data-nav="modulos"><i class="fa-solid fa-cubes"></i> Ver planes y módulos</button>
+            <button class="btn btn-outline" data-nav="inversion"><i class="fa-solid fa-handshake"></i> Inversión extranjera</button>
+          </div>
+          <div class="land-confianza"><i class="fa-solid fa-shield-halved"></i> Datos de ejemplo · Mapa con tiles reales · Funciona en el navegador, sin instalación</div>
+        </div>
+        <div class="land-visual" aria-hidden="true">
+          <div class="land-mapa-falso">
+            <span class="lf isla"></span>
+            <span class="lf m amarillo" style="top:30%;left:24%"></span>
+            <span class="lf m rojo" style="top:56%;left:44%"></span>
+            <span class="lf m azul" style="top:38%;left:64%"></span>
+            <span class="lf m navy" style="top:70%;left:30%"></span>
+          </div>
+          <div class="land-chip c1"><span class="dot" style="background:#F5A800"></span> Solinera Vedado · 30 CUP/sesión</div>
+          <div class="land-chip c2"><span class="dot" style="background:#E23B3B"></span> Servicentro 19 y B · 132 CUP/L</div>
+          <div class="land-chip c3"><span class="dot" style="background:#1E63C9"></span> Biogás Bayamo · 17 CUP/m³</div>
+          <div class="land-chip c4"><i class="fa-solid fa-handshake"></i> ZED Mariel · inversión extranjera</div>
+        </div>
+      </div>
+
+      <div class="land-stats" id="landStats"></div>
+
+      <div class="land-seccion">
+        <div class="land-sec-cab">
+          <h2><i class="fa-solid fa-cubes icono-azul"></i> Capacidades de la plataforma</h2>
+          <p>Un núcleo común —el mapa— y cinco módulos independientes. Contrata solo lo que tu negocio necesita y añade más cuando crezcas.</p>
+        </div>
+        <div class="land-mods" id="landMods"></div>
+      </div>
+
+      <div class="land-seccion">
+        <div class="land-sec-cab">
+          <h2><i class="fa-solid fa-route icono-rojo"></i> Cómo funciona</h2>
+          <p>Tres pasos para pasar de la idea al negocio en operación.</p>
+        </div>
+        <div class="land-pasos">
+          <div class="paso">
+            <span class="paso-num">1</span>
+            <h3>Publica tus puntos</h3>
+            <p>Añade tus solineras, servicentros o biodigestores con ubicación real en el mapa, tarifas, horarios y servicios.</p>
+          </div>
+          <div class="paso">
+            <span class="paso-num">2</span>
+            <h3>Opera y cobra</h3>
+            <p>Desde el módulo interno controlas pistas de carga, tanques y biodigestores, y registras cada carga o venta con su cobro.</p>
+          </div>
+          <div class="paso">
+            <span class="paso-num">3</span>
+            <h3>Crece con módulos</h3>
+            <p>Contrata reportes y facturación, formación para tu equipo o la bolsa de inversión extranjera cuando lo necesites.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="land-seccion">
+        <div class="land-sec-cab">
+          <h2><i class="fa-solid fa-users icono-azul"></i> ¿Para quién es?</h2>
+          <p>Cada rol entra por la misma puerta —el mapa— y contrata o usa las capacidades que le corresponden.</p>
+        </div>
+        <div class="land-roles">
+          <div class="land-rol">
+            <span class="rol-ic"><i class="fa-solid fa-user"></i></span>
+            <h3>Usuario público</h3>
+            <p>Encuentra el punto de energía más cercano, consulta tarifas, horarios y estado antes de ir.</p>
+          </div>
+          <div class="land-rol">
+            <span class="rol-ic"><i class="fa-solid fa-id-card-clip"></i></span>
+            <h3>Empresa Pro</h3>
+            <p>Publica sus puntos, opera el módulo interno y contrata las capacidades que su negocio necesita.</p>
+          </div>
+          <div class="land-rol">
+            <span class="rol-ic"><i class="fa-solid fa-handshake"></i></span>
+            <h3>Inversor extranjero</h3>
+            <p>Explora los lugares habilitados para invertir y contacta directamente al responsable de cada uno.</p>
+          </div>
+          <div class="land-rol">
+            <span class="rol-ic"><i class="fa-solid fa-user-gear"></i></span>
+            <h3>Administrador</h3>
+            <p>Configura el catálogo de cursos de formación y mantiene la plataforma al día.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="land-cta-final">
+        <div class="land-cta-box">
+          <div>
+            <h2>¿Listo para montar tu negocio de energía sostenible?</h2>
+            <p>Empieza por el mapa —es el núcleo común y siempre está incluido— y añade los módulos que tu proyecto necesite.</p>
+          </div>
+          <div class="btns">
+            <button class="btn btn-amarillo" data-nav="mapa"><i class="fa-solid fa-map-location-dot"></i> Ir al mapa</button>
+            <button class="btn btn-azul" data-nav="modulos"><i class="fa-solid fa-cubes"></i> Contratar módulos</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ================= VISTA: MAPA ================= -->
-    <section id="vista-mapa" class="vista activa">
+    <section id="vista-mapa" class="vista">
       <div class="hero">
         <div class="hero-texto">
           <h1>Todo el <span class="txt-amarillo">poder</span> de la energía <span class="txt-rojo">sostenible</span> de Cuba, <span class="txt-azul">en un mapa</span></h1>
@@ -77,6 +186,7 @@
             <span class="leg-item"><span class="dot" style="background:#F5A800"></span> Solineras</span>
             <span class="leg-item"><span class="dot" style="background:#E23B3B"></span> Servicentros</span>
             <span class="leg-item"><span class="dot" style="background:#1E63C9"></span> Biogás</span>
+            <span class="leg-item"><span class="dot" style="background:#14498F"></span> Inversión extranjera</span>
           </div>
         </div>
       </div>
@@ -123,6 +233,29 @@
     <section id="vista-gestion" class="vista">
       <div id="gestionContenido"></div>
     </section>
+
+    <!-- ================= VISTA: INVERSIÓN EXTRANJERA ================= -->
+    <section id="vista-inversion" class="vista">
+      <div class="pagina-cabecera">
+        <h1><i class="fa-solid fa-handshake icono-azul"></i> Inversión extranjera</h1>
+        <p>Lugares habilitados para invertir en el ecosistema de energía sostenible de Cuba: oportunidad de negocio, montos estimados y contacto directo del responsable de cada lugar.</p>
+      </div>
+      <div id="inversionContenido"></div>
+    </section>
+
+    <!-- ================= VISTA: MÓDULOS / PLANES ================= -->
+    <section id="vista-modulos" class="vista">
+      <div class="pagina-cabecera">
+        <h1><i class="fa-solid fa-cubes icono-azul"></i> Planes y módulos</h1>
+        <p>La plataforma es modular: el mapa de Cuba es el núcleo común, incluido siempre, y cada capacidad se contrata por separado. Combínalos según la etapa de tu negocio.</p>
+      </div>
+      <div class="mis-puntos-acciones">
+        <span class="nota"><i class="fa-solid fa-circle-info"></i> Demo: la contratación es simulada, cualquier rol puede probarla y surte efecto al instante.</span>
+        <span class="nota" id="modNotaSesion"></span>
+      </div>
+      <div class="admin-kpis" id="modKpis"></div>
+      <div class="mod-grid" id="modGrid"></div>
+    </section>
   </main>
 
   <!-- ================= FOOTER ================= -->
@@ -136,7 +269,7 @@
       </div>
       <div class="footer-links">
         <span>Mapa: Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · © <a href="https://www.opentopomap.org/credits" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)</span>
-        <span>Solineras · Servicentros · Biogás</span>
+        <span>Mapa nacional · Publicación de puntos · Gestión interna · Reportes · Formación · Inversión</span>
       </div>
     </div>
   </footer>
@@ -236,7 +369,7 @@
         </button>
         <button class="rol-op" data-rol="pro">
           <span class="rol-ic"><i class="fa-solid fa-id-card-clip"></i></span>
-          <span class="rol-info"><strong>Usuario Pro · EcoEnergía S.A.</strong><span>Publica y gestiona sus propios puntos de energía</span></span>
+          <span class="rol-info"><strong>Usuario Pro · EcoEnergía S.A.</strong><span>Publica sus puntos y contrata los módulos que necesita</span></span>
           <span class="rol-estado">Sesión activa</span>
         </button>
         <button class="rol-op" data-rol="admin">
@@ -245,6 +378,14 @@
           <span class="rol-estado">Sesión activa</span>
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: FICHA DE INVERSIÓN ================= -->
+  <div class="modal-back oculto" id="modalInversion">
+    <div class="modal modal-grande" role="dialog" aria-modal="true">
+      <button class="modal-cerrar" data-cerrar-modal><i class="fa-solid fa-xmark"></i></button>
+      <div id="inversionDetalle"></div>
     </div>
   </div>
 

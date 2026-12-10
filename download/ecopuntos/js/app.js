@@ -42,14 +42,32 @@ const state = {
   busqueda: '',
   filtroCursos: 'todos',
   vistaAnterior: null,
-  vistaActual: 'mapa',
+  vistaActual: 'landing',
   inscritos: {},
   customPoints: [],
   customCursos: [],
   cursosEditados: {},
   cursosEliminados: [],
-  capaBase: 'esri'
+  capaBase: 'esri',
+  modulos: MODULOS_POR_DEFECTO()
 };
+
+/* Módulos contratados por omisión en la demo: el mapa (núcleo común) más
+   publicación, gestión interna y formación. Reportes y bolsa de inversión
+   quedan sin contratar para poder probar la contratación. */
+function MODULOS_POR_DEFECTO() {
+  return { mapa: true, 'puntos-pro': true, 'gestion-interna': true, facturacion: false, cursos: true, inversion: false };
+}
+
+function moduloActivo(id) { return !!state.modulos[id]; }
+
+/* ¿El módulo a depende (directa o indirectamente) del módulo b? */
+function dependeDe(a, b) {
+  const m = MODULOS.find((x) => x.id === a);
+  if (!m || !m.requiere) return false;
+  if (m.requiere === b) return true;
+  return dependeDe(m.requiere, b);
+}
 
 function persistir() {
   try {
@@ -60,7 +78,8 @@ function persistir() {
       customCursos: state.customCursos,
       cursosEditados: state.cursosEditados,
       cursosEliminados: state.cursosEliminados,
-      capaBase: state.capaBase
+      capaBase: state.capaBase,
+      modulos: state.modulos
     }));
   } catch (e) { /* modo incógnito: se ignora */ }
 }
@@ -76,6 +95,10 @@ function cargarEstado() {
     state.cursosEditados = (crudo.cursosEditados && typeof crudo.cursosEditados === 'object') ? crudo.cursosEditados : {};
     state.cursosEliminados = Array.isArray(crudo.cursosEliminados) ? crudo.cursosEliminados : [];
     state.capaBase = typeof crudo.capaBase === 'string' ? crudo.capaBase : 'esri';
+    /* Los módulos se fusionan con los valores por defecto para no perder
+       capacidades nuevas al reabrir una sesión vieja guardada. */
+    state.modulos = { ...MODULOS_POR_DEFECTO(), ...(crudo.modulos && typeof crudo.modulos === 'object' ? crudo.modulos : {}) };
+    state.modulos.mapa = true;
   } catch (e) { /* datos corruptos: se ignoran */ }
 }
 
@@ -158,11 +181,18 @@ function asegurarDemo(p) {
 /* ------------------------------ DOM -------------------------------- */
 
 const $ = (sel) => document.querySelector(sel);
-const vistas = { mapa: '#vista-mapa', cursos: '#vista-cursos', 'mis-puntos': '#vista-mis-puntos', gestion: '#vista-gestion', 'admin-cursos': '#vista-admin-cursos' };
+const vistas = { landing: '#vista-landing', mapa: '#vista-mapa', cursos: '#vista-cursos', 'mis-puntos': '#vista-mis-puntos', gestion: '#vista-gestion', 'admin-cursos': '#vista-admin-cursos', inversion: '#vista-inversion', modulos: '#vista-modulos' };
 
 function showView(nombre) {
-  if (nombre === 'mis-puntos' && state.modo !== 'pro') nombre = 'mapa';
-  if (nombre === 'gestion' && state.modo !== 'pro') nombre = 'mapa';
+  if ((nombre === 'mis-puntos' || nombre === 'gestion') && state.modo !== 'pro') nombre = 'mapa';
+  if (nombre === 'mis-puntos' && state.modo === 'pro' && !moduloActivo('puntos-pro')) {
+    toast('Contrata el módulo «Publicación de puntos» para administrar tus puntos', 'rojo');
+    nombre = 'modulos';
+  }
+  if (nombre === 'gestion' && state.modo === 'pro' && !moduloActivo('gestion-interna')) {
+    toast('La gestión interna requiere contratar el módulo «Gestión interna»', 'rojo');
+    nombre = 'modulos';
+  }
   if (nombre === 'admin-cursos' && state.modo !== 'admin') nombre = 'mapa';
   if (state.vistaActual !== nombre) state.vistaAnterior = state.vistaActual;
   state.vistaActual = nombre;
@@ -177,9 +207,12 @@ function showView(nombre) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 
   if (nombre === 'mapa' && mapa) setTimeout(() => mapa.invalidateSize(), 60);
+  if (nombre === 'landing') renderLanding();
   if (nombre === 'mis-puntos') renderMisPuntos();
   if (nombre === 'cursos') renderCursos();
   if (nombre === 'admin-cursos') renderAdminCursos();
+  if (nombre === 'inversion') renderInversion();
+  if (nombre === 'modulos') renderModulos();
 }
 
 /* ----------------------------- Toasts ------------------------------ */
@@ -262,6 +295,7 @@ function establecerRol(rol) {
   refrescarMarcadores();
   if (rol === 'pro') {
     toast(`Sesión iniciada como ${USUARIO_PRO.nombre}`, 'amarillo');
+    /* El guard de showView lleva a «Módulos» si aún no contrató el módulo de publicación */
     showView('mis-puntos');
   } else if (rol === 'admin') {
     toast(`Sesión iniciada como ${USUARIO_ADMIN.nombre}`, 'amarillo');
@@ -314,11 +348,16 @@ function renderChips() {
     ['biogas', 'fa-fire-flame-simple', 'Biogás']
   ];
 
+  /* La capa de inversión es parte del módulo «Bolsa de inversión»:
+     su chip solo aparece con el módulo contratado. */
+  if (moduloActivo('inversion')) defs.push(['inversion', 'fa-handshake', 'Inversión']);
+
   $('#chipsFiltro').innerHTML = defs.map(([key, icono, label]) => {
     const activo = state.filtro === key;
     const clase = key === 'todos' ? 'chip-activo-todos' : `chip-activo-${key}`;
+    const conteoChipo = key === 'inversion' ? INVERSIONES.length : conteo[key];
     return `<button class="chip ${activo ? clase : ''}" data-filtro="${key}">
-      <i class="fa-solid ${icono}"></i> ${label} <span class="contador">${conteo[key]}</span>
+      <i class="fa-solid ${icono}"></i> ${label} <span class="contador">${conteoChipo}</span>
     </button>`;
   }).join('');
 }
@@ -440,7 +479,7 @@ function manejarErrorTiles() {
 
 function popupHtml(p) {
   const t = TIPOS[p.tipo];
-  const mios = state.modo === 'pro' && esMiPunto(p);
+  const mios = state.modo === 'pro' && esMiPunto(p) && moduloActivo('gestion-interna');
   return `
     <div class="popup-head"><span class="dot" style="background:${t.color}"></span>${esc(p.nombre)}</div>
     <div class="popup-sub">${t.label} · ${esc(p.provincia)}</div>
@@ -458,6 +497,24 @@ function refrescarMarcadores() {
   if (!mapa) return;
   capaMarcadores.clearLayers();
   Object.keys(marcadoresPorId).forEach((k) => delete marcadoresPorId[k]);
+
+  /* Capa de inversión extranjera (módulo contratado) */
+  if (state.filtro === 'inversion') {
+    INVERSIONES.forEach((p) => {
+      const m = L.circleMarker(p.coords, {
+        radius: 10,
+        weight: 2.5,
+        color: '#FFFFFF',
+        fillColor: '#14498F',
+        fillOpacity: 1
+      });
+      m.bindTooltip(p.nombre, { direction: 'top', offset: [0, -6] });
+      m.bindPopup(popupHtmlInversion(p), { maxWidth: 260, minWidth: 210 });
+      m.addTo(capaMarcadores);
+      marcadoresPorId[p.id] = m;
+    });
+    return;
+  }
 
   const filtrados = PUNTOS.filter((p) => state.filtro === 'todos' || p.tipo === state.filtro);
 
@@ -497,6 +554,33 @@ const estadoLabel = (estado) => ({
 /* --------------------------- Lista lateral ------------------------- */
 
 function renderLista() {
+  /* Con el filtro de inversión la lista muestra los lugares habilitados */
+  if (state.filtro === 'inversion') {
+    const q = state.busqueda;
+    const lugares = INVERSIONES.filter((p) => !q || p.nombre.toLowerCase().includes(q) || p.provincia.toLowerCase().includes(q));
+    if (!lugares.length) {
+      $('#listaPuntos').innerHTML = `<div class="empty-state"><i class="fa-solid fa-magnifying-glass"></i><h3>Sin resultados</h3><p>No hay lugares que coincidan con la búsqueda.</p></div>`;
+      return;
+    }
+    $('#listaPuntos').innerHTML = lugares.map((p) => {
+      const t = TIPOS[p.sector];
+      return `
+      <div class="punto-item" data-inv-id="${p.id}">
+        <span class="punto-dot" style="background:#14498F"></span>
+        <div class="punto-info">
+          <span class="punto-nombre">${esc(p.nombre)}</span>
+          <span class="punto-meta"><i class="fa-solid fa-location-dot"></i>${esc(p.provincia)} · ${t.label}</span>
+          <div class="punto-tags">
+            <span class="pill-inv ${p.estado}">${estadoInversionLabel(p.estado)}</span>
+            <span class="badge-tipo" style="background:#E8F0FB;color:#14498F"><i class="fa-solid fa-sack-dollar"></i> ${fmtMontoInversion(p)}</span>
+          </div>
+        </div>
+      </div>
+    `;
+    }).join('');
+    return;
+  }
+
   const lista = PUNTOS.filter((p) => {
     const pasaFiltro = state.filtro === 'todos' || p.tipo === state.filtro;
     const q = state.busqueda;
@@ -530,7 +614,9 @@ function renderLista() {
 
 $('#listaPuntos').addEventListener('click', (e) => {
   const item = e.target.closest('.punto-item');
-  if (item) irAlPunto(item.dataset.id);
+  if (!item) return;
+  if (item.dataset.invId) irAInversion(item.dataset.invId);
+  else irAlPunto(item.dataset.id);
 });
 
 /* ---------------------- Modal de detalle público ------------------- */
@@ -540,7 +626,7 @@ function verDetalle(id) {
   if (!p) return;
   const t = TIPOS[p.tipo];
   const enlace = `https://www.openstreetmap.org/?mlat=${p.coords[0]}&mlon=${p.coords[1]}#map=16/${p.coords[0]}/${p.coords[1]}`;
-  const mios = state.modo === 'pro' && esMiPunto(p);
+  const mios = state.modo === 'pro' && esMiPunto(p) && moduloActivo('gestion-interna');
 
   $('#detalleContenido').innerHTML = `
     <div class="det-cab">
@@ -627,6 +713,13 @@ function abrirGestion(id) {
   if (!p) return;
   cerrarModal('#modalDetalle');
   cerrarModal('#modalCobro');
+  /* La operación diaria del punto pertenece al módulo «Gestión interna» */
+  if (!moduloActivo('gestion-interna')) {
+    toast('La gestión interna es un módulo aparte: contrátalo para operar tus puntos', 'rojo');
+    showView('modulos');
+    return;
+  }
+  window.__appContext.punto = p;
   renderGestion(p);
   showView('gestion');
 }
@@ -668,6 +761,11 @@ function renderGestion(p) {
       ? panelTanques(p) + panelDispensadores(p)
       : panelBiodigestores(p) + panelVentasBiogas(p);
 
+  const moduloReportes = moduloActivo('facturacion');
+  const reportes = moduloReportes
+    ? panelChart(demo)
+    : panelUpsellFacturacion();
+
   $('#gestionContenido').innerHTML = `
     <div class="gest-wrap">
       <div class="gest-cab">
@@ -692,12 +790,30 @@ function renderGestion(p) {
       <div class="gest-grid">
         <div>${moduloCentral}</div>
         <div>
-          ${panelChart(demo)}
+          ${reportes}
           ${panelTarifario(p)}
         </div>
       </div>
 
-      ${panelMovimientos(demo, p)}
+      ${moduloReportes ? panelMovimientos(demo, p) : ''}
+    </div>
+  `;
+}
+
+/* Panel de venta cruzada cuando el módulo de reportes no está contratado */
+function panelUpsellFacturacion() {
+  const m = MODULOS.find((x) => x.id === 'facturacion');
+  return `
+    <div class="panel panel-upsell">
+      <div class="panel-titulo"><h3><i class="fa-solid fa-file-invoice-dollar icono-azul"></i> Reportes y facturación</h3></div>
+      <div class="upsell-cuerpo">
+        <i class="fa-solid fa-lock"></i>
+        <div>
+          <strong>Módulo no contratado</strong>
+          <p>Con este módulo verás el gráfico de ingresos de los últimos 7 días, el libro de movimientos de este punto y el resumen de facturación del día.</p>
+          <button class="btn btn-azul btn-mini" onclick="__app.contratarModulo('facturacion')"><i class="fa-solid fa-bolt"></i> Contratar por ${fmtCUP(m.precio)}/mes (demo)</button>
+        </div>
+      </div>
     </div>
   `;
 }
@@ -1137,6 +1253,11 @@ function actualizarCoordsInfo() {
 
 function abrirAnadirPunto() {
   if (state.modo !== 'pro') { toast('Necesitas el modo Pro para publicar puntos', 'rojo'); return; }
+  if (!moduloActivo('puntos-pro')) {
+    toast('La publicación de puntos es un módulo aparte: contrátalo para añadir puntos', 'rojo');
+    showView('modulos');
+    return;
+  }
   $('#formAnadir').reset();
   $('#fProvincia').innerHTML = PROVINCIAS.map((p) => `<option value="${p.nombre}">${p.nombre}</option>`).join('');
   actualizarUnidadTarifa();
@@ -1258,6 +1379,14 @@ $('#chipsCursos').addEventListener('click', (e) => {
 });
 
 function renderCursos() {
+  /* El catálogo público pertenece al módulo «Formación» */
+  if (!moduloActivo('cursos')) {
+    $('#chipsCursos').innerHTML = '';
+    $('#gridCursos').innerHTML = paywallHtml('cursos');
+    return;
+  }
+  renderChipsCursos();
+
   const lista = cursosEfectivos().filter((c) => state.filtroCursos === 'todos' || c.tipo === state.filtroCursos);
 
   if (!lista.length) {
@@ -1571,6 +1700,341 @@ $('#formCurso').addEventListener('submit', (e) => {
   renderCursos();
 });
 
+/* =====================================================================
+   Plataforma modular: paywall, bolsa de inversión, vista de módulos
+   y landing de presentación.
+   ===================================================================== */
+
+/* --- Paywall reutilizable para vistas bloqueadas por un módulo --- */
+
+function paywallHtml(moduloId) {
+  const m = MODULOS.find((x) => x.id === moduloId);
+  if (!m) return '';
+  return `
+    <div class="paywall">
+      <span class="paywall-ic"><i class="fa-solid fa-lock"></i></span>
+      <h3>«${m.nombre}» es un módulo aparte</h3>
+      <p>${m.tagline} El mapa es el núcleo común de EcoPuntos; esta capacidad se contrata por separado y se activa al instante en la demo.</p>
+      <ul>${m.incluye.map((f) => `<li><i class="fa-solid fa-check icono-azul"></i> ${esc(f)}</li>`).join('')}</ul>
+      <div class="paywall-precio">${fmtCUP(m.precio)} <small>/ mes</small></div>
+      <button class="btn btn-amarillo" onclick="__app.contratarModulo('${m.id}')"><i class="fa-solid fa-bolt"></i> Contratar módulo (demo)</button>
+    </div>
+  `;
+}
+
+/* ------------------- Bolsa de inversión extranjera ------------------ */
+
+const fmtMonto = (v) => (v % 1 === 0 ? String(v) : v.toFixed(1));
+const fmtMontoInversion = (p) => `USD ${fmtMonto(p.montoMin)}–${fmtMonto(p.montoMax)} M`;
+const estadoInversionLabel = (estado) => ESTADOS_INVERSION[estado] ? ESTADOS_INVERSION[estado].label : estado;
+
+function iniciales(nombre) {
+  const titulos = ['Lic.', 'Ing.', 'Dr.', 'Dra.', 'MSc.', 'Msc.'];
+  const palabras = nombre.split(' ').filter((w) => !titulos.includes(w));
+  return (palabras[0][0] + (palabras[1] ? palabras[1][0] : '')).toUpperCase();
+}
+
+function renderInversion() {
+  /* Sin el módulo contratado la vista muestra el paywall */
+  if (!moduloActivo('inversion')) {
+    $('#inversionContenido').innerHTML = paywallHtml('inversion');
+    return;
+  }
+
+  const disponibles = INVERSIONES.filter((p) => p.estado === 'disponible').length;
+  const potencial = INVERSIONES.reduce((a, p) => a + p.montoMax, 0);
+  const sectores = new Set(INVERSIONES.map((p) => p.sector));
+
+  const tarjetas = INVERSIONES.map((p) => {
+    const t = TIPOS[p.sector];
+    const r = p.responsable;
+    return `
+      <div class="inv-card">
+        <div class="inv-cab">
+          <span class="inv-ic" style="background:${t.color}1c;color:${t.color}"><i class="fa-solid ${t.icono}"></i></span>
+          <div>
+            <div class="inv-nombre">${esc(p.nombre)}</div>
+            <div class="inv-sub"><i class="fa-solid fa-location-dot"></i>${esc(p.provincia)} · ${t.label}</div>
+          </div>
+          <span class="pill-inv ${p.estado}">${estadoInversionLabel(p.estado)}</span>
+        </div>
+        <div class="inv-monto"><i class="fa-solid fa-sack-dollar"></i> ${fmtMontoInversion(p)} <small>inversión estimada</small></div>
+        <p class="inv-desc">${esc(p.descripcion)}</p>
+        <div class="inv-resp">
+          <span class="inv-avatar">${iniciales(r.nombre)}</span>
+          <div><strong>${esc(r.nombre)}</strong><span>${esc(r.cargo)}</span></div>
+        </div>
+        <div class="inv-acciones">
+          <button class="btn btn-azul btn-mini" onclick="__app.verDetalleInversion('${p.id}')"><i class="fa-solid fa-file-lines"></i> Ficha completa</button>
+          <button class="btn btn-outline btn-mini" onclick="__app.irAInversion('${p.id}')"><i class="fa-solid fa-map-location-dot"></i> Ver en el mapa</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  $('#inversionContenido').innerHTML = `
+    <div class="admin-kpis" style="margin-top:14px">
+      ${kpiCard('azul', 'fa-handshake', INVERSIONES.length, 'Lugares habilitados')}
+      ${kpiCard('amarillo', 'fa-door-open', disponibles, 'Disponibles ahora')}
+      ${kpiCard('tinta', 'fa-sack-dollar', 'USD ' + fmtNum(potencial) + ' M', 'Potencial máximo')}
+      ${kpiCard('rojo', 'fa-layer-group', sectores.size, 'Sectores cubiertos')}
+    </div>
+    <div class="inv-grid">${tarjetas}</div>
+    <div class="inv-nota-demo"><span class="nota"><i class="fa-solid fa-circle-info"></i> Lugares, montos y contactos son datos de ejemplo del prototipo.</span></div>
+  `;
+}
+
+function popupHtmlInversion(p) {
+  const t = TIPOS[p.sector];
+  return `
+    <div class="popup-head"><span class="dot" style="background:#14498F"></span>${esc(p.nombre)}</div>
+    <div class="popup-sub">Inversión extranjera · ${esc(p.provincia)}</div>
+    <div class="popup-tags">
+      <span class="badge-tipo ${p.sector}"><i class="fa-solid ${t.icono}"></i> ${t.label}</span>
+      <span class="pill-inv ${p.estado}">${estadoInversionLabel(p.estado)}</span>
+    </div>
+    <div class="popup-tarifa"><strong>${fmtMontoInversion(p)}</strong> · contacto directo disponible</div>
+    <button class="btn btn-azul btn-mini" style="width:100%;justify-content:center" onclick="__app.verDetalleInversion('${p.id}')">Ver ficha y contacto</button>
+  `;
+}
+
+function verDetalleInversion(id) {
+  const p = INVERSIONES.find((x) => x.id === id);
+  if (!p) return;
+  const t = TIPOS[p.sector];
+  const r = p.responsable;
+  const enlace = `https://www.openstreetmap.org/?mlat=${p.coords[0]}&mlon=${p.coords[1]}#map=14/${p.coords[0]}/${p.coords[1]}`;
+
+  $('#inversionDetalle').innerHTML = `
+    <div class="det-cab">
+      <div class="det-tags">
+        <span class="badge-tipo ${p.sector}"><i class="fa-solid ${t.icono}"></i> ${t.label}</span>
+        <span class="pill-inv ${p.estado}">${estadoInversionLabel(p.estado)}</span>
+        <span class="badge-tipo" style="background:#E8F0FB;color:#14498F"><i class="fa-solid fa-globe"></i> Habilitado para inversión extranjera</span>
+      </div>
+      <div class="det-titulo">${esc(p.nombre)}</div>
+      <div class="det-sub"><i class="fa-solid fa-location-dot"></i> ${esc(p.provincia)} · <strong>${fmtMontoInversion(p)}</strong> de inversión estimada</div>
+    </div>
+
+    <div class="det-descripcion">${esc(p.descripcion)}</div>
+
+    <div class="det-campo" style="margin-bottom:14px"><div class="etq">Oportunidad de inversión</div>
+      <ul class="inv-oportunidad">${p.oportunidad.map((o) => `<li><i class="fa-solid fa-circle-check"></i> ${esc(o)}</li>`).join('')}</ul>
+    </div>
+
+    <div class="inv-contacto">
+      <div class="inv-contacto-titulo"><i class="fa-solid fa-address-card"></i> Contacto del responsable</div>
+      <div class="inv-contacto-fila">
+        <span class="inv-avatar grande">${iniciales(r.nombre)}</span>
+        <div><strong>${esc(r.nombre)}</strong><span>${esc(r.cargo)}</span></div>
+      </div>
+      <div class="inv-contacto-datos">
+        <a href="mailto:${esc(r.email)}"><i class="fa-solid fa-envelope"></i> ${esc(r.email)}</a>
+        <a href="tel:${esc(r.telefono.replace(/\s/g, ''))}"><i class="fa-solid fa-phone"></i> ${esc(r.telefono)}</a>
+      </div>
+    </div>
+
+    <div class="det-acciones">
+      <a class="btn btn-outline" href="${enlace}" target="_blank" rel="noopener"><i class="fa-solid fa-diamond-turn-right"></i> Cómo llegar</a>
+      <button class="btn btn-azul" onclick="__app.irAInversion('${p.id}')"><i class="fa-solid fa-map-location-dot"></i> Ver en el mapa</button>
+    </div>
+    <div class="nota" style="margin-top:10px"><i class="fa-solid fa-circle-info"></i> Datos de ejemplo para el prototipo; los correos y teléfonos son ficticios.</div>
+  `;
+  abrirModal('#modalInversion');
+}
+
+function irAInversion(id) {
+  const p = INVERSIONES.find((x) => x.id === id);
+  if (!p || !mapa) return;
+  cerrarModal('#modalInversion');
+  showView('mapa');
+  if (state.filtro !== 'inversion') {
+    state.filtro = 'inversion';
+    renderChips();
+    refrescarMarcadores();
+    renderLista();
+  }
+  mapa.flyTo(p.coords, 10, { duration: 0.9 });
+  setTimeout(() => {
+    const m = marcadoresPorId[id];
+    if (m) m.openPopup();
+    else refrescarMarcadores();
+  }, 950);
+}
+
+/* ---------------- Vista módulos: contratación a la carta ------------ */
+
+let confirmaCancelacion = {};
+
+function renderModulos() {
+  const contratados = MODULOS.filter((m) => !m.base && moduloActivo(m.id));
+  const totalMes = contratados.reduce((a, m) => a + m.precio, 0);
+
+  $('#modKpis').innerHTML = `
+    ${kpiCard('azul', 'fa-map-location-dot', 'Siempre', 'Mapa nacional incluido')}
+    ${kpiCard('amarillo', 'fa-cubes', contratados.length + ' de ' + (MODULOS.length - 1), 'Módulos contratados')}
+    ${kpiCard('tinta', 'fa-coins', fmtCUP(totalMes), 'Costo mensual actual')}
+    ${kpiCard('rojo', 'fa-layer-group', MODULOS.length, 'Capacidades disponibles')}
+  `;
+
+  const tarjetas = MODULOS.map((m) => {
+    const activo = moduloActivo(m.id);
+    const estadoClase = m.base ? 'base' : activo ? 'si' : 'no';
+    const estadoTexto = m.base ? 'Núcleo común' : activo ? 'Contratado' : 'No contratado';
+    const requisito = m.requiere
+      ? `<span class="mod-requisito"><i class="fa-solid fa-link"></i> Requiere «${MODULOS.find((x) => x.id === m.requiere).nombre}»</span>`
+      : '<span class="mod-requisito">Sin requisitos</span>';
+
+    let pie;
+    if (m.base) {
+      pie = `<button class="btn btn-outline btn-mini" disabled><i class="fa-solid fa-infinity"></i> Incluido siempre</button>`;
+    } else if (activo) {
+      pie = `
+        <button class="btn btn-azul btn-mini" onclick="__app.explorarModulo('${m.id}')"><i class="fa-solid fa-eye"></i> Abrir</button>
+        <button class="btn btn-outline btn-mini mod-cancelar" title="Cancelar módulo" onclick="__app.cancelarModulo('${m.id}', this)"><i class="fa-solid fa-xmark"></i> Cancelar</button>
+      `;
+    } else {
+      pie = `
+        <button class="btn btn-amarillo btn-mini" onclick="__app.contratarModulo('${m.id}')"><i class="fa-solid fa-bolt"></i> Contratar (demo)</button>
+      `;
+    }
+
+    return `
+      <div class="mod-card ${m.base ? 'base' : activo ? 'contratado' : ''}">
+        <span class="mod-estado ${estadoClase}">${estadoTexto}</span>
+        <span class="mod-icono" style="background:${m.color}1c;color:${m.color}"><i class="fa-solid ${m.icono}"></i></span>
+        <h3>${m.nombre}</h3>
+        <p class="mod-tagline">${m.tagline}</p>
+        <ul class="mod-features">${m.incluye.map((f) => `<li><i class="fa-solid fa-check"></i>${esc(f)}</li>`).join('')}</ul>
+        <div class="mod-precio">${m.base ? 'Incluido' : fmtCUP(m.precio) + ' <small>/ mes</small>'}</div>
+        <div class="mod-pie">
+          ${requisito}
+          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${pie}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  $('#modGrid').innerHTML = tarjetas;
+  $('#modNotaSesion').innerHTML = state.modo === 'pro'
+    ? `<i class="fa-solid fa-id-card-clip"></i> Sesión Pro · ${esc(USUARIO_PRO.nombre)}`
+    : state.modo === 'admin'
+      ? '<i class="fa-solid fa-circle-info"></i> La contratación de módulos la realiza el cliente (usuario Pro).'
+      : '<i class="fa-solid fa-circle-info"></i> Inicia sesión como Pro para operar con tus módulos contratados.';
+}
+
+function contratarModulo(id) {
+  const m = MODULOS.find((x) => x.id === id);
+  if (!m || m.base) return;
+  if (moduloActivo(id)) { toast(`El módulo «${m.nombre}» ya está contratado`); return; }
+
+  /* Si el módulo necesita otro, se contrata primero automáticamente */
+  if (m.requiere && !moduloActivo(m.requiere)) {
+    const req = MODULOS.find((x) => x.id === m.requiere);
+    state.modulos[m.requiere] = true;
+    toast(`Incluimos también «${req.nombre}», requisito de este módulo`, 'amarillo');
+  }
+
+  state.modulos[id] = true;
+  persistir();
+
+  renderModulos();
+  renderChips();
+  if (state.vistaActual === 'inversion') renderInversion();
+  if (state.vistaActual === 'cursos') renderCursos();
+  if (id === 'facturacion' && state.vistaActual === 'gestion' && window.__appContext.punto) {
+    renderGestion(window.__appContext.punto);
+  }
+
+  toast(`Módulo contratado: «${m.nombre}» — ${fmtCUP(m.precio)}/mes`, 'amarillo');
+}
+
+function cancelarModulo(id, btnEl) {
+  const m = MODULOS.find((x) => x.id === id);
+  if (!m || m.base || !moduloActivo(id)) return;
+
+  /* Confirmación en dos pulsaciones, como la eliminación de cursos */
+  if (!confirmaCancelacion[id]) {
+    confirmaCancelacion[id] = setTimeout(() => {
+      delete confirmaCancelacion[id];
+      restaurarBoton(btnEl);
+    }, 4000);
+    if (btnEl) {
+      btnEl.dataset.original = btnEl.innerHTML;
+      btnEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> ¿Seguro?';
+      btnEl.classList.add('btn-rojo');
+    }
+    toast('Pulsa de nuevo para confirmar la cancelación del módulo', 'rojo');
+    return;
+  }
+  clearTimeout(confirmaCancelacion[id]);
+  delete confirmaCancelacion[id];
+
+  /* No se puede cancelar un módulo del que dependen otros contratados */
+  const dependientes = MODULOS.filter((x) => moduloActivo(x.id) && dependeDe(x.id, id));
+  if (dependientes.length) {
+    toast(`Primero cancela «${dependientes[0].nombre}»: lo utiliza este módulo`, 'rojo');
+    return;
+  }
+
+  state.modulos[id] = false;
+  persistir();
+
+  /* Si se cancela la bolsa de inversión se quita su capa del mapa */
+  if (id === 'inversion') {
+    if (state.filtro === 'inversion') state.filtro = 'todos';
+    renderChips();
+    refrescarMarcadores();
+    renderLista();
+  }
+
+  /* Si se cancelan los reportes, la gestión muestra el panel de venta cruzada */
+  if (id === 'facturacion' && state.vistaActual === 'gestion' && window.__appContext.punto) {
+    renderGestion(window.__appContext.punto);
+  }
+
+  /* Re-render de la vista actual por si quedó bloqueada */
+  renderModulos();
+  if (['cursos', 'inversion', 'mis-puntos', 'gestion', 'modulos'].includes(state.vistaActual)) {
+    showView(state.vistaActual);
+  }
+
+  toast(`Módulo cancelado: «${m.nombre}»`);
+}
+
+/* ------------------------ Landing / presentación -------------------- */
+
+function renderLanding() {
+  const provincias = new Set(PUNTOS.map((p) => p.provincia));
+
+  $('#landStats').innerHTML = `
+    ${statCard('amarillo', 'fa-location-dot', PUNTOS.length, 'Puntos de energía demo')}
+    ${statCard('rojo', 'fa-map', provincias.size, 'Provincias cubiertas')}
+    ${statCard('azul', 'fa-graduation-cap', cursosEfectivos().length, 'Cursos de formación')}
+    ${statCard('tinta', 'fa-handshake', INVERSIONES.length, 'Lugares para invertir')}
+  `;
+
+  $('#landMods').innerHTML = MODULOS.map((m) => `
+    <div class="land-mod" data-land-mod="${m.id}" style="--mod-color:${m.color}">
+      <span class="land-mod-ic" style="background:${m.color}1c;color:${m.color}"><i class="fa-solid ${m.icono}"></i></span>
+      <h3>${m.nombre}${m.base ? ' <em>núcleo común</em>' : ''}</h3>
+      <p>${m.tagline}</p>
+      <ul>${m.incluye.map((f) => `<li><i class="fa-solid fa-check"></i>${esc(f)}</li>`).join('')}</ul>
+      <div class="land-mod-pie">
+        <span>${m.base ? 'Incluido siempre' : fmtCUP(m.precio) + ' / mes'}</span>
+        <i class="fa-solid fa-arrow-right"></i>
+      </div>
+    </div>
+  `).join('');
+}
+
+$('#landMods').addEventListener('click', (e) => {
+  const card = e.target.closest('[data-land-mod]');
+  if (!card) return;
+  if (card.dataset.landMod === 'mapa') showView('mapa');
+  else showView('modulos');
+});
+
 /* ----------------------------- Navegación -------------------------- */
 
 document.querySelectorAll('[data-nav]').forEach((el) => {
@@ -1608,6 +2072,19 @@ window.__app = {
   editarCurso,
   eliminarCurso,
   alternarDestacado,
+  verDetalleInversion,
+  irAInversion,
+  contratarModulo,
+  cancelarModulo,
+  abrirModalRol,
+  explorarModulo: (id) => {
+    if (id === 'mapa') showView('mapa');
+    else if (id === 'cursos') showView('cursos');
+    else if (id === 'inversion') showView('inversion');
+    /* Publicación, gestión y reportes se abren desde «Mis puntos» */
+    else if (state.modo === 'pro') showView('mis-puntos');
+    else showView('modulos');
+  },
   quitarFilaModulo: (el) => { const fila = el.closest('.temario-fila'); if (fila) fila.remove(); }
 };
 window.__appContext = { punto: null, pistaId: null };
@@ -1632,6 +2109,8 @@ function init() {
   } else if (state.modo === 'admin') {
     toast(`Bienvenido de nuevo, ${USUARIO_ADMIN.nombre}`, 'amarillo');
     showView('admin-cursos');
+  } else {
+    showView('landing');
   }
 }
 

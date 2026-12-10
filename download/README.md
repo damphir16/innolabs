@@ -37,7 +37,7 @@ las aplicaciones cuyo uso no cumple su política de mosaicos — es lo que mostr
 | **Usuario Pro · EcoEnergía S.A.** | Todo lo anterior + publicar puntos propios ("Añadir punto"), gestionarlos en "Mis puntos" y usar el módulo interno de cada punto (pistas de carga, tanques/dispensadores, biodigestores, registro de cobros y ventas, reportes) |
 | **Administrador · Equipo EcoPuntos** | Configurar el catálogo de cursos desde "Administrar cursos" |
 
-## Vista de administración de cursos (nueva)
+## Vista de administración de cursos
 
 Entra como **Administrador** y se abrirá "Administrar cursos", con:
 
@@ -46,10 +46,45 @@ Entra como **Administrador** y se abrirá "Administrar cursos", con:
 - Formulario completo para **crear o editar cursos**: título, categoría (Solar / Combustible / Biogás / Gestión), modalidad, nivel, duración, fecha de inicio, precio, cupos, inscritos, docente, descripción, marca de "Destacado" y **temario editable** (añadir/quitar módulos numerados).
 - Los cambios se reflejan al instante en la vista pública "Cursos" y quedan guardados en el navegador.
 
+## Landing page (nueva)
+
+La entrada del prototipo es ahora una **landing de presentación** (`Inicio` en el menú) con:
+
+- Portada con propuesta de valor, gráfico decorativo del mapa y accesos directos.
+- Contadores en vivo: puntos demo, provincias, cursos y lugares de inversión.
+- Tarjetas de **las 6 capacidades** de la plataforma con sus precios.
+- Secciones "Cómo funciona" (3 pasos), "¿Para quién es?" (4 roles) y llamada final a la acción.
+
+## Bolsa de inversión extranjera (nuevo módulo)
+
+Vista `Inversión` + capa propia en el mapa (marcadores azul oscuro, filtro "Inversión" en la lista lateral):
+
+- 6 lugares habilitados (parque solar de Mariel, franquicia de solineras, modernización de servicentros, plantas de biogás y red turística de Varadero) con estado **Disponible / En negociación / Reservado**.
+- Cada lugar tiene **ficha completa**: descripción, oportunidad de inversión en viñetas, monto estimado en USD y **contacto directo del responsable** (cargo, correo y teléfono con enlaces `mailto:` / `tel:`).
+- Desde la ficha o el popup del mapa se vuela a la ubicación exacta.
+- Nota: lugares, montos y contactos son datos de ejemplo del prototipo.
+
+## Plataforma modular a la carta (nuevo)
+
+La plataforma se contrata por **módulos**; el **mapa nacional es el núcleo común** (incluido siempre y no cancelable). La vista `Módulos` permite **Contratar** y **Cancelar** (confirmación en dos pulsaciones) cada capacidad, con costo mensual simulado:
+
+| Módulo | Precio demo | Qué habilita |
+| --- | --- | --- |
+| Mapa nacional | Incluido | Mapa real de Cuba, buscador, fichas públicas |
+| Publicación de puntos | 2 500 CUP/mes | "Añadir punto", panel "Mis puntos" |
+| Gestión interna | 3 900 CUP/mes | Pistas, tanques, dispensadores, biodigestores, registro de cobros (requiere Publicación) |
+| Reportes y facturación | 1 900 CUP/mes | Gráfico de 7 días y libro de movimientos dentro de la gestión (requiere Gestión interna) |
+| Formación | 1 200 CUP/mes | Vista pública "Cursos" e inscripciones |
+| Bolsa de inversión | 4 900 CUP/mes | Vista "Inversión" y su capa en el mapa |
+
+- El **bloqueo es real**: sin el módulo, la vista muestra un paywall con el botón de contratar, y las acciones (publicar, gestionar) llevan a "Módulos" con un aviso.
+- Las **dependencias se resuelven solas**: contratar Gestión interna incluye Publicación de puntos; no se puede cancelar un módulo del que depende otro contratado.
+- El KPI "Costo mensual actual" suma los módulos contratados. Estado inicial de la demo: mapa + publicación + gestión + formación contratados; reportes y bolsa de inversión sin contratar para poder probar la contratación.
+
 ## Notas del prototipo
 
-- Todos los datos (puntos, consumos, ingresos, cursos) son **de ejemplo** para la presentación.
-- Los puntos añadidos por el Pro y los cursos configurados por el admin se guardan en
+- Todos los datos (puntos, consumos, ingresos, cursos, inversiones) son **de ejemplo** para la presentación.
+- Los puntos añadidos por el Pro, los cursos del admin y los módulos contratados se guardan en
   `localStorage` (clave `ecopuntos-demo-v1`). Para reiniciar la demo, borra los datos del sitio
   desde las herramientas de desarrollador del navegador.
 - Estructura: `index.html`, `css/styles.css`, `js/data.js` (datos demo) y `js/app.js` (lógica).

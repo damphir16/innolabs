@@ -387,6 +387,142 @@ const CURSO_TIPOS = {
   gestion:     { label: 'Gestión',     color: '#1B2740', icono: 'fa-chart-line' }
 };
 
+/* ---------------------------------------------------------------------
+   Lugares habilitados para inversión extranjera (demo)
+   Datos de ejemplo para el prototipo: montos y contactos ficticios.
+   --------------------------------------------------------------------- */
+
+const INVERSIONES = [
+  {
+    id: 'inv-01', nombre: 'Parque fotovoltaico Mariel Este', sector: 'solinera',
+    provincia: 'Artemisa', coords: [22.9620, -82.9580],
+    estado: 'disponible', montoMin: 45, montoMax: 60,
+    descripcion: 'Ampliación del parque solar dentro de la Zona Especial de Desarrollo Mariel, pensada para abastecer a la industria del polo y a una red de solineras comunitarias en los municipios cercanos.',
+    oportunidad: [
+      'Construcción y operación de 60 MW fotovoltaicos adicionales',
+      'Estaciones de carga solar para la zona industrial y urbana',
+      'Contrato de venta de energía a largo plazo con garantía estatal'
+    ],
+    responsable: { nombre: 'Lic. Marta Fernández', cargo: 'Coordinadora de inversiones · ZED Mariel', email: 'inversiones@ecopuntos.cu', telefono: '+53 7 806 4412' }
+  },
+  {
+    id: 'inv-02', nombre: 'Franquicia de solineras Habana – Matanzas', sector: 'solinera',
+    provincia: 'La Habana', coords: [23.1280, -82.3910],
+    estado: 'negociacion', montoMin: 2.5, montoMax: 4,
+    descripcion: 'Despliegue de una red de 40 solineras urbanas y turísticas bajo franquicia, con equipo solar estandarizado, cobro por sesión y monitoreo centralizado desde la plataforma EcoPuntos.',
+    oportunidad: [
+      'Modelo de franquicia replicable con retorno estimado a 4 años',
+      'Equipamiento incluido: paneles, baterías y pistas de carga',
+      'Zonas ya reservadas: Habana Vieja, Vedado, Varadero y Matanzas centro'
+    ],
+    responsable: { nombre: 'Ing. Yusmel Rodríguez', cargo: 'Director de operaciones · EcoEnergía S.A.', email: 'y.rodriguez@ecopuntos.cu', telefono: '+53 5 214 8830' }
+  },
+  {
+    id: 'inv-03', nombre: 'Modernización de servicentros del centro', sector: 'servicentro',
+    provincia: 'Cienfuegos', coords: [22.1400, -80.4520],
+    estado: 'disponible', montoMin: 6, montoMax: 9,
+    descripcion: 'Programa de conversión de 12 servicentros del centro del país a formato de autoservicio: tanques nuevos, dispensadores electrónicos, tiendas asociadas y puntos de carga solar para clientes.',
+    oportunidad: [
+      'Participación en la explotación de la red por 15 años',
+      'Equipamiento de medición y control de inventario en tiempo real',
+      'Ingresos diversificados: combustible, tiendas y carga de dispositivos'
+    ],
+    responsable: { nombre: 'Lic. Ana María Pérez', cargo: 'Gerente comercial · Red de servicentros', email: 'a.perez@ecopuntos.cu', telefono: '+53 43 51 7720' }
+  },
+  {
+    id: 'inv-04', nombre: 'Planta de biogás cooperativa Ceballos', sector: 'biogas',
+    provincia: 'Ciego de Ávila', coords: [21.3900, -78.7450],
+    estado: 'disponible', montoMin: 3, montoMax: 5,
+    descripcion: 'Construcción de una planta de biodigestores asociada a la cooperativa cañera de Ceballos: biogás para la comunidad y comercialización del biol como abono orgánico de exportación.',
+    oportunidad: [
+      'Biodigestores de geomembrana con capacidad de 120 m³/día',
+      'Venta de biogás a hogares y comedores, y de biol a viveros',
+      'Certificación orgánica en curso para el digestado sólido'
+    ],
+    responsable: { nombre: 'Dr. Orlando Cabrera', cargo: 'Director técnico · Centro de energías renovables', email: 'o.cabrera@ecopuntos.cu', telefono: '+53 33 26 5140' }
+  },
+  {
+    id: 'inv-05', nombre: 'Terminal de envasado de biogás Oriente', sector: 'biogas',
+    provincia: 'Santiago de Cuba', coords: [20.0450, -75.8150],
+    estado: 'reservado', montoMin: 8, montoMax: 12,
+    descripcion: 'Terminal de compresión y envasado de biogás en cilindros para distribución en la región oriental, conectada con los biodigestores de Granma, Holguín y Santiago de Cuba.',
+    oportunidad: [
+      'Envasado de 800 cilindros diarios con logística propia',
+      'Integración vertical: producción, envasado y venta minorista',
+      'Negociación avanzada: grupo internacional en due diligence'
+    ],
+    responsable: { nombre: 'Lic. Dayana Fuentes', cargo: 'Especialista de desarrollo · EcoEnergía S.A.', email: 'd.fuentes@ecopuntos.cu', telefono: '+53 53 718 2205' }
+  },
+  {
+    id: 'inv-06', nombre: 'Red de estaciones de carga Varadero', sector: 'solinera',
+    provincia: 'Matanzas', coords: [23.1700, -81.2100],
+    estado: 'disponible', montoMin: 1.5, montoMax: 2.5,
+    descripcion: 'Red de 15 estaciones de carga solar para el corredor turístico de Varadero: hoteles, playas y centros comerciales, con cobro por sesión y publicidad digital en pantalla.',
+    oportunidad: [
+      'Alta rotación de clientes turistas durante todo el año',
+      'Ingresos dobles: carga de dispositivos y pantallas publicitarias',
+      'Acuerdos preliminares con 3 cadenas hoteleras'
+    ],
+    responsable: { nombre: 'Lic. Camila Ortega', cargo: 'Consultora de desarrollo de negocios', email: 'c.ortega@ecopuntos.cu', telefono: '+53 45 61 3390' }
+  }
+];
+
+const ESTADOS_INVERSION = {
+  disponible:  { label: 'Disponible',      clase: 'disponible' },
+  negociacion: { label: 'En negociación',  clase: 'negociacion' },
+  reservado:   { label: 'Reservado',       clase: 'reservado' }
+};
+
+/* ---------------------------------------------------------------------
+   Módulos de la plataforma (modelo modular a la carta)
+   El mapa es el núcleo común y siempre está incluido; el resto se
+   contrata por separado desde la vista «Módulos».
+   --------------------------------------------------------------------- */
+
+const MODULOS = [
+  {
+    id: 'mapa', nombre: 'Mapa nacional', base: true, precio: 0,
+    icono: 'fa-map-location-dot', color: '#1B2740',
+    tagline: 'El núcleo común de EcoPuntos: mapa real de Cuba con todos los puntos de energía publicados, buscador y fichas públicas.',
+    incluye: ['Mapa interactivo con imágenes satelitales y calles', 'Buscador y filtros por tipo de punto', 'Fichas públicas con tarifas y estado en tiempo real']
+  },
+  {
+    id: 'puntos-pro', nombre: 'Publicación de puntos', precio: 2500,
+    icono: 'fa-store', color: '#F5A800',
+    tagline: 'Publica y administra tus solineras, servicentros y puntos de biogás en el mapa nacional.',
+    incluye: ['Alta de puntos con ubicación marcada en el mapa', 'Tarifas, horarios y servicios por punto', 'Panel «Mis puntos» para tu empresa'],
+    requiere: null
+  },
+  {
+    id: 'gestion-interna', nombre: 'Gestión interna', precio: 3900,
+    icono: 'fa-sliders', color: '#E23B3B',
+    tagline: 'El módulo operativo de cada punto: pistas de carga, tanques, dispensadores, biodigestores y registro de cobros.',
+    incluye: ['Control de pistas de carga en vivo', 'Tanques y dispensadores con niveles', 'Registro de cargas y ventas con cobro'],
+    requiere: 'puntos-pro'
+  },
+  {
+    id: 'facturacion', nombre: 'Reportes y facturación', precio: 1900,
+    icono: 'fa-file-invoice-dollar', color: '#1E63C9',
+    tagline: 'Ingresos diarios, histórico de la semana y libros de movimientos de cada punto, listos para revisar o exportar.',
+    incluye: ['Gráfico de ingresos de los últimos 7 días', 'Libro de movimientos por punto', 'Resumen de facturación del día'],
+    requiere: 'gestion-interna'
+  },
+  {
+    id: 'cursos', nombre: 'Formación', precio: 1200,
+    icono: 'fa-graduation-cap', color: '#F5A800',
+    tagline: 'Cursos del modelo de negocio de cada tipo de punto, con catálogo público configurable por el administrador.',
+    incluye: ['Catálogo público con inscripciones', 'Temarios, niveles y modalidades', 'Panel de administración de cursos'],
+    requiere: null
+  },
+  {
+    id: 'inversion', nombre: 'Bolsa de inversión', precio: 4900,
+    icono: 'fa-handshake', color: '#14498F',
+    tagline: 'Lugares habilitados para la inversión extranjera en el mapa, con ficha completa y contacto directo del responsable.',
+    incluye: ['Capa de lugares habilitados en el mapa', 'Fichas con oportunidad y montos estimados', 'Contacto directo del responsable'],
+    requiere: null
+  }
+];
+
 const USUARIO_PRO = { nombre: 'EcoEnergía S.A.', rol: 'Usuario Pro' };
 
 const USUARIO_ADMIN = { nombre: 'Equipo EcoPuntos', rol: 'Administrador' };
