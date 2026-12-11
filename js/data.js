@@ -27,6 +27,7 @@ const TIPOS = {
     label: 'Solinera',
     plural: 'Solineras',
     color: '#5BD08E',
+    mapColor: '#F59E0B',
     icono: 'fa-sun',
     tarifaLabel: 'Carga de dispositivos',
     gestionLabel: 'Pistas de carga'
@@ -35,6 +36,7 @@ const TIPOS = {
     label: 'Servicentro',
     plural: 'Servicentros',
     color: '#22A85B',
+    mapColor: '#2563EB',
     icono: 'fa-gas-pump',
     tarifaLabel: 'Combustible',
     gestionLabel: 'Tanques y dispensadores'
@@ -43,6 +45,7 @@ const TIPOS = {
     label: 'Punto de biogás',
     plural: 'Puntos de biogás',
     color: '#17804A',
+    mapColor: '#16A34A',
     icono: 'fa-fire-flame-simple',
     tarifaLabel: 'Biogás por volumen',
     gestionLabel: 'Biodigestores y ventas'

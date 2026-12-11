@@ -481,7 +481,7 @@ function popupHtml(p) {
   const t = TIPOS[p.tipo];
   const mios = state.modo === 'pro' && esMiPunto(p) && moduloActivo('gestion-interna');
   return `
-    <div class="popup-head"><span class="dot" style="background:${t.color}"></span>${esc(p.nombre)}</div>
+    <div class="popup-head"><span class="dot" style="background:${t.mapColor || t.color}"></span>${esc(p.nombre)}</div>
     <div class="popup-sub">${t.label} · ${esc(p.provincia)}</div>
     <div class="popup-tags">
       <span class="badge-tipo ${p.tipo}"><i class="fa-solid ${t.icono}"></i> ${t.label}</span>
@@ -505,7 +505,7 @@ function refrescarMarcadores() {
         radius: 10,
         weight: 2.5,
         color: '#FFFFFF',
-        fillColor: '#1E3A8A',
+        fillColor: '#7C3AED',
         fillOpacity: 1
       });
       m.bindTooltip(p.nombre, { direction: 'top', offset: [0, -6] });
@@ -524,7 +524,7 @@ function refrescarMarcadores() {
       radius: 9,
       weight: 2.5,
       color: '#FFFFFF',
-      fillColor: p.estado === 'mantenimiento' ? '#9AA7B8' : t.color,
+      fillColor: p.estado === 'mantenimiento' ? '#9AA7B8' : (t.mapColor || t.color),
       fillOpacity: 1
     });
     m.bindTooltip(p.nombre, { direction: 'top', offset: [0, -6] });
@@ -566,7 +566,7 @@ function renderLista() {
       const t = TIPOS[p.sector];
       return `
       <div class="punto-item" data-inv-id="${p.id}">
-        <span class="punto-dot" style="background:#1E3A8A"></span>
+        <span class="punto-dot" style="background:#7C3AED"></span>
         <div class="punto-info">
           <span class="punto-nombre">${esc(p.nombre)}</span>
           <span class="punto-meta"><i class="fa-solid fa-location-dot"></i>${esc(p.provincia)} · ${t.label}</span>
@@ -597,7 +597,7 @@ function renderLista() {
     const t = TIPOS[p.tipo];
     return `
       <div class="punto-item" data-id="${p.id}">
-        <span class="punto-dot" style="background:${t.color}"></span>
+        <span class="punto-dot" style="background:${t.mapColor || t.color}"></span>
         <div class="punto-info">
           <span class="punto-nombre">${esc(p.nombre)}</span>
           <span class="punto-meta"><i class="fa-solid fa-location-dot"></i>${esc(p.direccion)} · ${esc(p.provincia)}</span>
@@ -1780,7 +1780,7 @@ function renderInversion() {
 function popupHtmlInversion(p) {
   const t = TIPOS[p.sector];
   return `
-    <div class="popup-head"><span class="dot" style="background:#1E3A8A"></span>${esc(p.nombre)}</div>
+    <div class="popup-head"><span class="dot" style="background:#7C3AED"></span>${esc(p.nombre)}</div>
     <div class="popup-sub">Inversión extranjera · ${esc(p.provincia)}</div>
     <div class="popup-tags">
       <span class="badge-tipo ${p.sector}"><i class="fa-solid ${t.icono}"></i> ${t.label}</span>
