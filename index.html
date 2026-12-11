@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EcoPuntos Cuba — Plataforma modular de energía sostenible</title>
+  <meta name="theme-color" content="#22A85B" />
+  <title>EcoPuntos Cuba</title>
 
   <!-- Tipografías -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -17,7 +18,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
   <link rel="stylesheet" href="css/styles.css" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='10' cy='11' r='7' fill='%23F5A800'/%3E%3Ccircle cx='22' cy='11' r='7' fill='%23E23B3B'/%3E%3Ccircle cx='16' cy='21' r='7' fill='%231E63C9'/%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23FFFFFF'/%3E%3Ccircle cx='10' cy='12' r='6.5' fill='%235BD08E'/%3E%3Ccircle cx='22' cy='12' r='6.5' fill='%2322A85B'/%3E%3Ccircle cx='16' cy='21' r='6.5' fill='%232563EB'/%3E%3C/svg%3E" />
 </head>
 <body>
 
@@ -38,7 +39,7 @@
         <a href="#" data-nav="inversion"><i class="fa-solid fa-handshake"></i> Inversión</a>
         <a href="#" data-nav="modulos"><i class="fa-solid fa-cubes"></i> Módulos</a>
         <a href="#" data-nav="mis-puntos" id="navMisPuntos" class="pro-only oculto"><i class="fa-solid fa-store"></i> Mis puntos</a>
-        <a href="#" data-nav="admin-cursos" id="navAdminCursos" class="admin-only oculto"><i class="fa-solid fa-user-gear"></i> Administrar cursos</a>
+        <a href="#" data-nav="admin-cursos" id="navAdminCursos" class="admin-only oculto"><i class="fa-solid fa-user-gear"></i> Admin cursos</a>
       </nav>
 
       <div class="nav-actions">
@@ -58,28 +59,15 @@
     <section id="vista-landing" class="vista activa">
       <div class="land-hero">
         <div class="land-hero-txt">
-          <span class="land-badge"><i class="fa-solid fa-bolt"></i> Prototipo demo · EcoPuntos Cuba</span>
-          <h1>La energía sostenible de <span class="txt-amarillo">Cuba</span>, en un mapa y con <span class="txt-azul">módulos a la carta</span></h1>
-          <p>EcoPuntos conecta solineras, servicentros y puntos de biogás sobre un mapa real del país. El mapa es el núcleo común de la plataforma; todo lo demás —operación, facturación, formación e inversión extranjera— se contrata como módulos independientes.</p>
+          <span class="land-badge"><i class="fa-solid fa-bolt"></i> Prototipo demo</span>
+          <h1>La energía sostenible de <span class="txt-verde">Cuba</span>, en un mapa</h1>
+          <p>Solineras, servicentros y biogás sobre un mapa real del país. El mapa es el núcleo común; cada capacidad se contrata como un módulo aparte.</p>
           <div class="land-cta">
-            <button class="btn btn-amarillo" data-nav="mapa"><i class="fa-solid fa-map-location-dot"></i> Explorar el mapa</button>
-            <button class="btn btn-azul" data-nav="modulos"><i class="fa-solid fa-cubes"></i> Ver planes y módulos</button>
-            <button class="btn btn-outline" data-nav="inversion"><i class="fa-solid fa-handshake"></i> Inversión extranjera</button>
+            <button class="btn btn-amarillo" data-nav="mapa"><i class="fa-solid fa-map-location-dot"></i> Ver el mapa</button>
+            <button class="btn btn-azul" data-nav="modulos"><i class="fa-solid fa-cubes"></i> Ver módulos</button>
+            <button class="btn btn-outline" data-nav="inversion"><i class="fa-solid fa-handshake"></i> Inversión</button>
           </div>
-          <div class="land-confianza"><i class="fa-solid fa-shield-halved"></i> Datos de ejemplo · Mapa con tiles reales · Funciona en el navegador, sin instalación</div>
-        </div>
-        <div class="land-visual" aria-hidden="true">
-          <div class="land-mapa-falso">
-            <span class="lf isla"></span>
-            <span class="lf m amarillo" style="top:30%;left:24%"></span>
-            <span class="lf m rojo" style="top:56%;left:44%"></span>
-            <span class="lf m azul" style="top:38%;left:64%"></span>
-            <span class="lf m navy" style="top:70%;left:30%"></span>
-          </div>
-          <div class="land-chip c1"><span class="dot" style="background:#F5A800"></span> Solinera Vedado · 30 CUP/sesión</div>
-          <div class="land-chip c2"><span class="dot" style="background:#E23B3B"></span> Servicentro 19 y B · 132 CUP/L</div>
-          <div class="land-chip c3"><span class="dot" style="background:#1E63C9"></span> Biogás Bayamo · 17 CUP/m³</div>
-          <div class="land-chip c4"><i class="fa-solid fa-handshake"></i> ZED Mariel · inversión extranjera</div>
+          <div class="land-confianza"><i class="fa-solid fa-shield-halved"></i> Datos de ejemplo · Funciona en el navegador</div>
         </div>
       </div>
 
@@ -87,8 +75,8 @@
 
       <div class="land-seccion">
         <div class="land-sec-cab">
-          <h2><i class="fa-solid fa-cubes icono-azul"></i> Capacidades de la plataforma</h2>
-          <p>Un núcleo común —el mapa— y cinco módulos independientes. Contrata solo lo que tu negocio necesita y añade más cuando crezcas.</p>
+          <h2><i class="fa-solid fa-cubes icono-azul"></i> Módulos</h2>
+          <p>Contrata solo lo que tu negocio necesita.</p>
         </div>
         <div class="land-mods" id="landMods"></div>
       </div>
@@ -96,23 +84,23 @@
       <div class="land-seccion">
         <div class="land-sec-cab">
           <h2><i class="fa-solid fa-route icono-rojo"></i> Cómo funciona</h2>
-          <p>Tres pasos para pasar de la idea al negocio en operación.</p>
+          <p>Tres pasos, de la idea a la operación.</p>
         </div>
         <div class="land-pasos">
           <div class="paso">
             <span class="paso-num">1</span>
             <h3>Publica tus puntos</h3>
-            <p>Añade tus solineras, servicentros o biodigestores con ubicación real en el mapa, tarifas, horarios y servicios.</p>
+            <p>Ubicación real, tarifas y horarios en el mapa.</p>
           </div>
           <div class="paso">
             <span class="paso-num">2</span>
             <h3>Opera y cobra</h3>
-            <p>Desde el módulo interno controlas pistas de carga, tanques y biodigestores, y registras cada carga o venta con su cobro.</p>
+            <p>Pistas, tanques y biodigestores, con cada cobro registrado.</p>
           </div>
           <div class="paso">
             <span class="paso-num">3</span>
             <h3>Crece con módulos</h3>
-            <p>Contrata reportes y facturación, formación para tu equipo o la bolsa de inversión extranjera cuando lo necesites.</p>
+            <p>Reportes, facturación e inversión cuando los necesites.</p>
           </div>
         </div>
       </div>
@@ -120,28 +108,28 @@
       <div class="land-seccion">
         <div class="land-sec-cab">
           <h2><i class="fa-solid fa-users icono-azul"></i> ¿Para quién es?</h2>
-          <p>Cada rol entra por la misma puerta —el mapa— y contrata o usa las capacidades que le corresponden.</p>
+          <p>Cada rol entra por el mapa.</p>
         </div>
         <div class="land-roles">
           <div class="land-rol">
             <span class="rol-ic"><i class="fa-solid fa-user"></i></span>
             <h3>Usuario público</h3>
-            <p>Encuentra el punto de energía más cercano, consulta tarifas, horarios y estado antes de ir.</p>
+            <p>Encuentra el punto más cercano con tarifas y estado.</p>
           </div>
           <div class="land-rol">
             <span class="rol-ic"><i class="fa-solid fa-id-card-clip"></i></span>
             <h3>Empresa Pro</h3>
-            <p>Publica sus puntos, opera el módulo interno y contrata las capacidades que su negocio necesita.</p>
+            <p>Publica puntos, opera y contrata módulos.</p>
           </div>
           <div class="land-rol">
-            <span class="rol-ic"><i class="fa-solid fa-handshake"></i></span>
-            <h3>Inversor extranjero</h3>
-            <p>Explora los lugares habilitados para invertir y contacta directamente al responsable de cada uno.</p>
+            <span class="rol-ic inversor"><i class="fa-solid fa-handshake"></i></span>
+            <h3>Inversor</h3>
+            <p>Explora lugares habilitados y contacta al responsable.</p>
           </div>
           <div class="land-rol">
             <span class="rol-ic"><i class="fa-solid fa-user-gear"></i></span>
             <h3>Administrador</h3>
-            <p>Configura el catálogo de cursos de formación y mantiene la plataforma al día.</p>
+            <p>Configura el catálogo de cursos.</p>
           </div>
         </div>
       </div>
@@ -149,8 +137,8 @@
       <div class="land-cta-final">
         <div class="land-cta-box">
           <div>
-            <h2>¿Listo para montar tu negocio de energía sostenible?</h2>
-            <p>Empieza por el mapa —es el núcleo común y siempre está incluido— y añade los módulos que tu proyecto necesite.</p>
+            <h2>¿Listo para empezar?</h2>
+            <p>Empieza por el mapa y añade módulos según crezcas.</p>
           </div>
           <div class="btns">
             <button class="btn btn-amarillo" data-nav="mapa"><i class="fa-solid fa-map-location-dot"></i> Ir al mapa</button>
@@ -164,8 +152,8 @@
     <section id="vista-mapa" class="vista">
       <div class="hero">
         <div class="hero-texto">
-          <h1>Todo el <span class="txt-amarillo">poder</span> de la energía <span class="txt-rojo">sostenible</span> de Cuba, <span class="txt-azul">en un mapa</span></h1>
-          <p>Encuentra solineras, servicentros y puntos de biogás publicados en todo el país. Consulta tarifas, horarios y estado en tiempo real.</p>
+          <h1>Toda la energía sostenible de <span class="txt-verde">Cuba</span>, en un mapa</h1>
+          <p>Encuentra solineras, servicentros y biogás con tarifas y estado en tiempo real.</p>
         </div>
         <div class="hero-stats" id="heroStats"></div>
       </div>
@@ -183,10 +171,10 @@
           <div id="mapa" aria-label="Mapa de Cuba"></div>
           <div class="map-legend">
             <span class="leg-titulo"><i class="fa-solid fa-layer-group"></i> Leyenda</span>
-            <span class="leg-item"><span class="dot" style="background:#F5A800"></span> Solineras</span>
-            <span class="leg-item"><span class="dot" style="background:#E23B3B"></span> Servicentros</span>
-            <span class="leg-item"><span class="dot" style="background:#1E63C9"></span> Biogás</span>
-            <span class="leg-item"><span class="dot" style="background:#14498F"></span> Inversión extranjera</span>
+            <span class="leg-item"><span class="dot" style="background:#5BD08E"></span> Solineras</span>
+            <span class="leg-item"><span class="dot" style="background:#22A85B"></span> Servicentros</span>
+            <span class="leg-item"><span class="dot" style="background:#17804A"></span> Biogás</span>
+            <span class="leg-item"><span class="dot" style="background:#2563EB"></span> Inversión</span>
           </div>
         </div>
       </div>
@@ -195,8 +183,8 @@
     <!-- ================= VISTA: CURSOS ================= -->
     <section id="vista-cursos" class="vista">
       <div class="pagina-cabecera">
-        <h1><i class="fa-solid fa-graduation-cap icono-azul"></i> Cursos de capacitación</h1>
-        <p>Aprende a implementar el modelo de negocio de cada tipo de punto y a operar la plataforma como un profesional.</p>
+        <h1><i class="fa-solid fa-graduation-cap icono-azul"></i> Cursos</h1>
+        <p>Aprende a operar la plataforma y el modelo de negocio.</p>
       </div>
       <div class="chips chips-cursos" id="chipsCursos"></div>
       <div class="grid-cursos" id="gridCursos"></div>
@@ -205,12 +193,12 @@
     <!-- ================= VISTA: ADMIN DE CURSOS (ADMINISTRADOR) ================= -->
     <section id="vista-admin-cursos" class="vista">
       <div class="pagina-cabecera">
-        <h1><i class="fa-solid fa-user-gear icono-rojo"></i> Administración de cursos</h1>
-        <p>Como administrador puedes crear, editar, destacar o eliminar los cursos de capacitación del modelo de negocio. Todo cambio se refleja al instante en la vista pública «Cursos».</p>
+        <h1><i class="fa-solid fa-user-gear icono-rojo"></i> Administrar cursos</h1>
+        <p>Crea, edita o elimina cursos. Los cambios se reflejan al instante.</p>
       </div>
       <div class="mis-puntos-acciones">
         <button class="btn btn-amarillo" id="btnNuevoCurso"><i class="fa-solid fa-plus"></i> Nuevo curso</button>
-        <span class="nota"><i class="fa-solid fa-circle-info"></i> Los cursos se guardan en este navegador (prototipo demo).</span>
+        <span class="nota"><i class="fa-solid fa-circle-info"></i> Se guardan en este navegador (demo).</span>
       </div>
       <div class="admin-kpis" id="adminCursosStats"></div>
       <div class="admin-tabla-wrap" id="adminCursosLista"></div>
@@ -220,11 +208,11 @@
     <section id="vista-mis-puntos" class="vista">
       <div class="pagina-cabecera">
         <h1><i class="fa-solid fa-store icono-rojo"></i> Mis puntos</h1>
-        <p>Gestiona las solineras, servicentros y puntos de biogás publicados por <strong id="nombrePro">tu empresa</strong></p>
+        <p>Gestiona los puntos publicados por <strong id="nombrePro">tu empresa</strong></p>
       </div>
       <div class="mis-puntos-acciones">
-        <button class="btn btn-amarillo" id="btnAnadirPunto2"><i class="fa-solid fa-plus"></i> Añadir nuevo punto</button>
-        <span class="nota">Los puntos publicados aparecen automáticamente en el mapa público.</span>
+        <button class="btn btn-amarillo" id="btnAnadirPunto2"><i class="fa-solid fa-plus"></i> Nuevo punto</button>
+        <span class="nota">Aparecen automáticamente en el mapa público.</span>
       </div>
       <div class="grid-puntos-pro" id="gridMisPuntos"></div>
     </section>
@@ -238,7 +226,7 @@
     <section id="vista-inversion" class="vista">
       <div class="pagina-cabecera">
         <h1><i class="fa-solid fa-handshake icono-azul"></i> Inversión extranjera</h1>
-        <p>Lugares habilitados para invertir en el ecosistema de energía sostenible de Cuba: oportunidad de negocio, montos estimados y contacto directo del responsable de cada lugar.</p>
+        <p>Lugares habilitados para invertir, con contacto directo del responsable.</p>
       </div>
       <div id="inversionContenido"></div>
     </section>
@@ -246,11 +234,11 @@
     <!-- ================= VISTA: MÓDULOS / PLANES ================= -->
     <section id="vista-modulos" class="vista">
       <div class="pagina-cabecera">
-        <h1><i class="fa-solid fa-cubes icono-azul"></i> Planes y módulos</h1>
-        <p>La plataforma es modular: el mapa de Cuba es el núcleo común, incluido siempre, y cada capacidad se contrata por separado. Combínalos según la etapa de tu negocio.</p>
+        <h1><i class="fa-solid fa-cubes icono-azul"></i> Módulos</h1>
+        <p>El mapa es el núcleo común; cada capacidad se contrata por separado.</p>
       </div>
       <div class="mis-puntos-acciones">
-        <span class="nota"><i class="fa-solid fa-circle-info"></i> Demo: la contratación es simulada, cualquier rol puede probarla y surte efecto al instante.</span>
+        <span class="nota"><i class="fa-solid fa-circle-info"></i> Demo: la contratación es simulada y surte efecto al instante.</span>
         <span class="nota" id="modNotaSesion"></span>
       </div>
       <div class="admin-kpis" id="modKpis"></div>
@@ -265,11 +253,11 @@
         <span class="brand-logo" aria-hidden="true">
           <span class="b1"></span><span class="b2"></span><span class="b3"></span>
         </span>
-        <span><strong>EcoPuntos Cuba</strong> · Prototipo demo con datos de ejemplo</span>
+        <span><strong>EcoPuntos Cuba</strong> · Prototipo demo</span>
       </div>
       <div class="footer-links">
-        <span>Mapa: Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · © <a href="https://www.opentopomap.org/credits" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)</span>
-        <span>Mapa nacional · Publicación de puntos · Gestión interna · Reportes · Formación · Inversión</span>
+        <span>Mapa: Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · © <a href="https://www.opentopomap.org/credits" target="_blank" rel="noopener">OpenTopoMap</a></span>
+        <span>Mapa · Puntos · Gestión · Reportes · Inversión</span>
       </div>
     </div>
   </footer>
@@ -286,17 +274,17 @@
   <div class="modal-back oculto" id="modalAnadir">
     <div class="modal modal-grande" role="dialog" aria-modal="true">
       <button class="modal-cerrar" data-cerrar-modal><i class="fa-solid fa-xmark"></i></button>
-      <h2 class="modal-titulo"><i class="fa-solid fa-location-dot icono-azul"></i> Publicar un nuevo punto</h2>
-      <p class="modal-sub">Completa la información y marca la ubicación en el mini-mapa. El punto se publicará en el mapa público.</p>
+      <h2 class="modal-titulo"><i class="fa-solid fa-location-dot icono-azul"></i> Nuevo punto</h2>
+      <p class="modal-sub">Completa los datos y marca la ubicación en el mini-mapa.</p>
 
       <form id="formAnadir" class="form-grid">
         <div class="campo">
-          <label for="fNombre">Nombre del punto *</label>
+          <label for="fNombre">Nombre *</label>
           <input type="text" id="fNombre" placeholder="Ej.: Solinera Centro Habana" required />
         </div>
 
         <div class="campo">
-          <label>Tipo de punto *</label>
+          <label>Tipo *</label>
           <div class="tipo-radio" id="fTipo">
             <label class="tipo-op solinera"><input type="radio" name="tipo" value="solinera" checked /><i class="fa-solid fa-sun"></i><span>Solinera</span></label>
             <label class="tipo-op servicentro"><input type="radio" name="tipo" value="servicentro" /><i class="fa-solid fa-gas-pump"></i><span>Servicentro</span></label>
@@ -329,11 +317,11 @@
 
         <div class="campo campo-completo">
           <label for="fDescripcion">Descripción</label>
-          <textarea id="fDescripcion" rows="2" placeholder="Breve descripción de los servicios que ofreces…"></textarea>
+          <textarea id="fDescripcion" rows="2" placeholder="Breve descripción…"></textarea>
         </div>
 
         <div class="campo campo-completo">
-          <label><i class="fa-solid fa-hand-pointer"></i> Ubicación: haz clic en el mini-mapa para colocar el marcador</label>
+          <label><i class="fa-solid fa-hand-pointer"></i> Toca el mini-mapa para marcar la ubicación</label>
           <div class="mini-map" id="miniMapa"></div>
           <div class="coords-info"><i class="fa-solid fa-crosshairs"></i> <span id="coordsInfo">—</span></div>
         </div>
@@ -360,21 +348,21 @@
     <div class="modal modal-pequeno" role="dialog" aria-modal="true">
       <button class="modal-cerrar" data-cerrar-modal><i class="fa-solid fa-xmark"></i></button>
       <h2 class="modal-titulo"><i class="fa-solid fa-user-shield icono-azul"></i> Iniciar sesión</h2>
-      <p class="modal-sub">Elige el rol con el que quieres explorar el prototipo. Puedes cambiarlo en cualquier momento desde el mismo botón.</p>
+      <p class="modal-sub">Elige el rol con el que quieres explorar el prototipo.</p>
       <div class="rol-opciones">
         <button class="rol-op" data-rol="publico">
           <span class="rol-ic"><i class="fa-solid fa-user"></i></span>
-          <span class="rol-info"><strong>Usuario público</strong><span>Consulta el mapa y los cursos publicados</span></span>
+          <span class="rol-info"><strong>Usuario público</strong><span>Consulta el mapa y los cursos</span></span>
           <span class="rol-estado">Sesión activa</span>
         </button>
         <button class="rol-op" data-rol="pro">
           <span class="rol-ic"><i class="fa-solid fa-id-card-clip"></i></span>
-          <span class="rol-info"><strong>Usuario Pro · EcoEnergía S.A.</strong><span>Publica sus puntos y contrata los módulos que necesita</span></span>
+          <span class="rol-info"><strong>Usuario Pro · EcoEnergía S.A.</strong><span>Publica puntos y contrata módulos</span></span>
           <span class="rol-estado">Sesión activa</span>
         </button>
         <button class="rol-op" data-rol="admin">
           <span class="rol-ic"><i class="fa-solid fa-user-gear"></i></span>
-          <span class="rol-info"><strong>Administrador · Equipo EcoPuntos</strong><span>Configura el catálogo de cursos de capacitación</span></span>
+          <span class="rol-info"><strong>Administrador · Equipo EcoPuntos</strong><span>Configura el catálogo de cursos</span></span>
           <span class="rol-estado">Sesión activa</span>
         </button>
       </div>
@@ -394,20 +382,18 @@
     <div class="modal modal-grande" role="dialog" aria-modal="true">
       <button class="modal-cerrar" data-cerrar-modal><i class="fa-solid fa-xmark"></i></button>
       <h2 class="modal-titulo" id="cursoFormTitulo">Nuevo curso</h2>
-      <p class="modal-sub">Configura la información del curso que verán los usuarios en la vista pública «Cursos».</p>
+      <p class="modal-sub">Información del curso que verán los usuarios.</p>
 
       <form id="formCurso" class="form-grid">
         <div class="campo campo-completo">
-          <label for="cTitulo">Título del curso *</label>
-          <input type="text" id="cTitulo" placeholder="Ej.: Solineras: implementación del modelo de negocio" />
+          <label for="cTitulo">Título *</label>
+          <input type="text" id="cTitulo" placeholder="Ej.: Manejo de la plataforma" />
         </div>
         <div class="campo">
           <label for="cTipo">Categoría</label>
           <select id="cTipo">
-            <option value="solar">Solar</option>
-            <option value="combustible">Combustible</option>
-            <option value="biogas">Biogás</option>
-            <option value="gestion" selected>Gestión</option>
+            <option value="plataforma" selected>Plataforma</option>
+            <option value="negocio">Negocio</option>
           </select>
         </div>
         <div class="campo">
@@ -427,23 +413,23 @@
           </select>
         </div>
         <div class="campo">
-          <label for="cDuracion">Duración (horas) *</label>
+          <label for="cDuracion">Duración (h) *</label>
           <input type="number" id="cDuracion" min="1" value="8" />
         </div>
         <div class="campo">
-          <label for="cInicio">Fecha de inicio</label>
+          <label for="cInicio">Inicio</label>
           <input type="text" id="cInicio" placeholder="Ej.: 10 de febrero" />
         </div>
         <div class="campo">
-          <label for="cPrecio">Precio (CUP, 0 = gratuito)</label>
+          <label for="cPrecio">Precio (CUP · 0 = gratis)</label>
           <input type="number" id="cPrecio" min="0" step="50" value="900" />
         </div>
         <div class="campo">
-          <label for="cCupos">Cupos disponibles</label>
+          <label for="cCupos">Cupos</label>
           <input type="number" id="cCupos" min="1" value="30" />
         </div>
         <div class="campo">
-          <label for="cInscritos">Inscritos actuales</label>
+          <label for="cInscritos">Inscritos</label>
           <input type="number" id="cInscritos" min="0" value="0" />
         </div>
         <div class="campo campo-completo">
@@ -452,16 +438,16 @@
         </div>
         <div class="campo campo-completo">
           <label for="cDescripcion">Descripción *</label>
-          <textarea id="cDescripcion" rows="2" placeholder="Qué aprenderá el participante y para qué le sirve…"></textarea>
+          <textarea id="cDescripcion" rows="2" placeholder="Qué aprenderá el participante…"></textarea>
         </div>
         <div class="campo campo-completo">
           <label class="check-inline" for="cDestacado">
             <input type="checkbox" id="cDestacado" />
-            <span><i class="fa-solid fa-star icono-amarillo"></i> Mostrar el curso como «Destacado»</span>
+            <span><i class="fa-solid fa-star icono-amarillo"></i> Mostrar como «Destacado»</span>
           </label>
         </div>
         <div class="campo campo-completo">
-          <label>Temario (módulos del curso)</label>
+          <label>Temario</label>
           <div id="temarioEditor" class="temario-editor"></div>
           <div>
             <button type="button" class="btn btn-outline btn-mini" id="btnAgregarModulo"><i class="fa-solid fa-plus"></i> Añadir módulo</button>

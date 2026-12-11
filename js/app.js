@@ -53,10 +53,10 @@ const state = {
 };
 
 /* Módulos contratados por omisión en la demo: el mapa (núcleo común) más
-   publicación, gestión interna y formación. Reportes y bolsa de inversión
-   quedan sin contratar para poder probar la contratación. */
+   publicación y gestión interna. Reportes y bolsa de inversión quedan sin
+   contratar para poder probar la contratación. La formación es libre. */
 function MODULOS_POR_DEFECTO() {
-  return { mapa: true, 'puntos-pro': true, 'gestion-interna': true, facturacion: false, cursos: true, inversion: false };
+  return { mapa: true, 'puntos-pro': true, 'gestion-interna': true, facturacion: false, inversion: false };
 }
 
 function moduloActivo(id) { return !!state.modulos[id]; }
@@ -320,10 +320,10 @@ function renderHeroStats() {
   PUNTOS.forEach((p) => { conteo[p.tipo]++; provincias.add(p.provincia); });
 
   $('#heroStats').innerHTML = `
-    ${statCard('amarillo', 'fa-sun', conteo.solinera, 'Solineras activas')}
+    ${statCard('amarillo', 'fa-sun', conteo.solinera, 'Solineras')}
     ${statCard('rojo', 'fa-gas-pump', conteo.servicentro, 'Servicentros')}
-    ${statCard('azul', 'fa-fire-flame-simple', conteo.biogas, 'Puntos de biogás')}
-    ${statCard('tinta', 'fa-map-pin', provincias.size, 'Provincias cubiertas')}
+    ${statCard('rojo', 'fa-fire-flame-simple', conteo.biogas, 'Biogás')}
+    ${statCard('azul', 'fa-map-pin', provincias.size, 'Provincias')}
   `;
 }
 
@@ -473,7 +473,7 @@ function manejarErrorTiles() {
   capaBaseActiva.addTo(mapa);
   state.capaBase = alternativa;
   persistir();
-  toast('El proveedor de mapas bloqueó las imágenes (403): cambiamos a un servidor alternativo. También puedes elegir otro mapa desde el control de capas.', 'rojo');
+  toast('El proveedor de mapas bloqueó las imágenes: cambiamos a un servidor alternativo.', 'rojo');
   setTimeout(() => { cambiandoCapa = false; }, 1500);
 }
 
@@ -505,7 +505,7 @@ function refrescarMarcadores() {
         radius: 10,
         weight: 2.5,
         color: '#FFFFFF',
-        fillColor: '#14498F',
+        fillColor: '#1E3A8A',
         fillOpacity: 1
       });
       m.bindTooltip(p.nombre, { direction: 'top', offset: [0, -6] });
@@ -566,13 +566,13 @@ function renderLista() {
       const t = TIPOS[p.sector];
       return `
       <div class="punto-item" data-inv-id="${p.id}">
-        <span class="punto-dot" style="background:#14498F"></span>
+        <span class="punto-dot" style="background:#1E3A8A"></span>
         <div class="punto-info">
           <span class="punto-nombre">${esc(p.nombre)}</span>
           <span class="punto-meta"><i class="fa-solid fa-location-dot"></i>${esc(p.provincia)} · ${t.label}</span>
           <div class="punto-tags">
             <span class="pill-inv ${p.estado}">${estadoInversionLabel(p.estado)}</span>
-            <span class="badge-tipo" style="background:#E8F0FB;color:#14498F"><i class="fa-solid fa-sack-dollar"></i> ${fmtMontoInversion(p)}</span>
+            <span class="badge-tipo" style="background:#E8F0FE;color:#1D4ED8"><i class="fa-solid fa-sack-dollar"></i> ${fmtMontoInversion(p)}</span>
           </div>
         </div>
       </div>
@@ -604,7 +604,7 @@ function renderLista() {
           <div class="punto-tags">
             <span class="badge-tipo ${p.tipo}"><i class="fa-solid ${t.icono}"></i> ${t.label}</span>
             <span class="pill-estado ${p.estado}">${estadoLabel(p.estado)}</span>
-            ${esMiPunto(p) && state.modo === 'pro' ? '<span class="badge-tipo servicentro" style="background:#EDF1F7;color:#1B2740"><i class="fa-solid fa-star"></i> Mi punto</span>' : ''}
+            <span class="badge-tipo servicentro" style="background:#EEF2F7;color:#172033"><i class="fa-solid fa-star"></i> Mi punto</span>
           </div>
         </div>
       </div>
@@ -633,7 +633,7 @@ function verDetalle(id) {
       <div class="det-tags">
         <span class="badge-tipo ${p.tipo}"><i class="fa-solid ${t.icono}"></i> ${t.label}</span>
         <span class="pill-estado ${p.estado}">${estadoLabel(p.estado)}</span>
-        ${esMiPunto(p) ? '<span class="badge-tipo servicentro" style="background:#EDF1F7;color:#1B2740"><i class="fa-solid fa-star"></i> Mi punto</span>' : ''}
+        ${esMiPunto(p) ? '<span class="badge-tipo servicentro" style="background:#EEF2F7;color:#172033"><i class="fa-solid fa-star"></i> Mi punto</span>' : ''}
       </div>
       <div class="det-titulo">${esc(p.nombre)}</div>
       <div class="det-sub"><i class="fa-solid fa-location-dot"></i> ${esc(p.direccion)} · ${esc(p.provincia)}</div>
@@ -654,7 +654,7 @@ function verDetalle(id) {
       ${mios ? `<button class="btn btn-amarillo" onclick="__app.abrirGestion('${p.id}')"><i class="fa-solid fa-sliders"></i> Gestión interna</button>` : ''}
       <a class="btn btn-outline" href="${enlace}" target="_blank" rel="noopener"><i class="fa-solid fa-diamond-turn-right"></i> Cómo llegar</a>
       ${!state.modo ? '' : ''}
-      ${state.modo !== 'pro' ? '<span class="nota"><i class="fa-solid fa-circle-info"></i> Activa el modo Pro para administrar puntos</span>' : ''}
+      ${state.modo !== 'pro' ? '<span class="nota"><i class="fa-solid fa-circle-info"></i> Entra como Pro para administrar puntos</span>' : ''}
     </div>
   `;
   abrirModal('#modalDetalle');
@@ -670,7 +670,7 @@ function renderMisPuntos() {
       <div class="empty-state">
         <i class="fa-solid fa-store-slash"></i>
         <h3>Aún no publicas puntos</h3>
-        <p>Usa el botón <strong>Añadir nuevo punto</strong> para publicar tu primera solinera, servicentro o punto de biogás.</p>
+        <p>Usa <strong>Nuevo punto</strong> para publicar el primero.</p>
       </div>`;
     return;
   }
@@ -694,7 +694,7 @@ function renderMisPuntos() {
         <div class="mp-datos">
           <span class="badge-tipo ${p.tipo}"><i class="fa-solid ${t.icono}"></i> ${t.label}</span>
           <span class="pill-estado ${p.estado}">${estadoLabel(p.estado)}</span>
-          <span class="badge-tipo" style="background:#EDF1F7;color:#1B2740"><i class="fa-solid fa-tag"></i> ${p.tarifa.valor} CUP/${p.tarifa.unidad}</span>
+          <span class="badge-tipo" style="background:#EEF2F7;color:#172033"><i class="fa-solid fa-tag"></i> ${p.tarifa.valor} CUP/${p.tarifa.unidad}</span>
         </div>
         <div class="mp-sub"><i class="fa-solid fa-chart-line"></i> ${kpi} · ${fmtCUP(g.ingresosHoy || 0)}</div>
         <div class="mp-pie">
@@ -775,7 +775,7 @@ function renderGestion(p) {
             <h2 class="gest-titulo">${esc(p.nombre)}</h2>
             <span class="badge-tipo ${p.tipo}"><i class="fa-solid ${t.icono}"></i> ${t.label}</span>
             <span class="pill-estado ${p.estado}">${estadoLabel(p.estado)}</span>
-            <span class="badge-tipo" style="background:#FFF4DC;color:#8A5D00"><i class="fa-solid fa-user-shield"></i> Módulo interno</span>
+            <span class="badge-tipo" style="background:#E8F0FE;color:#1D4ED8"><i class="fa-solid fa-user-shield"></i> Módulo interno</span>
           </div>
           <div class="gest-sub"><i class="fa-solid fa-location-dot"></i> ${esc(p.direccion)} · ${esc(p.provincia)} · <i class="fa-regular fa-clock"></i> ${esc(p.horario)}</div>
         </div>
@@ -810,7 +810,7 @@ function panelUpsellFacturacion() {
         <i class="fa-solid fa-lock"></i>
         <div>
           <strong>Módulo no contratado</strong>
-          <p>Con este módulo verás el gráfico de ingresos de los últimos 7 días, el libro de movimientos de este punto y el resumen de facturación del día.</p>
+          <p>Con este módulo verás el gráfico de ingresos de 7 días, el libro de movimientos y el resumen del día.</p>
           <button class="btn btn-azul btn-mini" onclick="__app.contratarModulo('facturacion')"><i class="fa-solid fa-bolt"></i> Contratar por ${fmtCUP(m.precio)}/mes (demo)</button>
         </div>
       </div>
@@ -866,7 +866,7 @@ function panelPistas(p) {
 
 /* --- Panel: tanques (servicentro) --- */
 function panelTanques(p) {
-  const colores = { 'Gasolina 90': '#E23B3B', 'Gasolina 95': '#B02424', 'Diésel': '#1B2740' };
+  const colores = { 'Gasolina 90': '#5BD08E', 'Gasolina 95': '#22A85B', 'Diésel': '#2563EB' };
   const cards = p.gestion.tanques.map((tanque) => {
     const pct = Math.round(tanque.nivel / tanque.capacidad * 100);
     return `
@@ -875,7 +875,7 @@ function panelTanques(p) {
           <span class="tanque-nombre">${tanque.tipo}</span>
           <span class="tanque-precio">${tanque.precio} CUP/L</span>
         </div>
-        <div class="tanque-bar"><div class="tanque-fill" style="width:${pct}%;background:${colores[tanque.tipo] || '#1E63C9'}"></div></div>
+        <div class="tanque-bar"><div class="tanque-fill" style="width:${pct}%;background:${colores[tanque.tipo] || '#22A85B'}"></div></div>
         <div class="tanque-nivel"><span>${fmtNum(tanque.nivel)} L</span><strong>${pct}%</strong></div>
       </div>
     `;
@@ -964,7 +964,7 @@ function panelChart(demo) {
   return `
     <div class="panel">
       <div class="panel-titulo"><h3><i class="fa-solid fa-chart-column icono-azul"></i> Ingresos últimos 7 días</h3></div>
-      <div class="chart-cab"><span>Importes en CUP</span><span><span class="dot" style="background:var(--amarillo)"></span> hoy</span></div>
+      <div class="chart-cab"><span>Importes en CUP</span><span><span class="dot" style="background:var(--verde-prof)"></span> hoy</span></div>
       <div class="chart-barras">${barras}</div>
     </div>
   `;
@@ -1320,7 +1320,7 @@ $('#formAnadir').addEventListener('submit', (e) => {
     direccion,
     estado: 'operativo',
     horario: $('#fHorario').value.trim() || '24 horas',
-    descripcion: $('#fDescripcion').value.trim() || `Punto de ${TIPOS[tipo].label.toLowerCase()} publicado por ${USUARIO_PRO.nombre} a través de EcoPuntos.`,
+    descripcion: $('#fDescripcion').value.trim() || 'Punto de energía publicado por EcoEnergía S.A.',
     servicios: serviciosPorTipo[tipo],
     tarifa: { concepto: TIPOS[tipo].tarifaLabel, valor: tarifa, unidad },
     gestion: tipo === 'solinera'
@@ -1358,14 +1358,12 @@ function cursosEfectivos() {
 function renderChipsCursos() {
   const defs = [
     ['todos', 'fa-layer-group', 'Todos'],
-    ['solar', 'fa-sun', 'Solar'],
-    ['combustible', 'fa-gas-pump', 'Combustible'],
-    ['biogas', 'fa-fire-flame-simple', 'Biogás'],
-    ['gestion', 'fa-chart-line', 'Gestión']
+    ['plataforma', 'fa-map-location-dot', 'Plataforma'],
+    ['negocio', 'fa-chart-line', 'Negocio']
   ];
   $('#chipsCursos').innerHTML = defs.map(([key, icono, label]) => {
     const activo = state.filtroCursos === key;
-    const clase = key === 'todos' ? 'chip-activo-todos' : key === 'solar' ? 'chip-activo-solinera' : key === 'combustible' ? 'chip-activo-servicentro' : key === 'biogas' ? 'chip-activo-biogas' : 'chip-activo-todos';
+    const clase = key === 'todos' ? 'chip-activo-todos' : `chip-activo-${key}`;
     return `<button class="chip ${activo ? clase : ''}" data-curso-filtro="${key}"><i class="fa-solid ${icono}"></i> ${label}</button>`;
   }).join('');
 }
@@ -1379,12 +1377,7 @@ $('#chipsCursos').addEventListener('click', (e) => {
 });
 
 function renderCursos() {
-  /* El catálogo público pertenece al módulo «Formación» */
-  if (!moduloActivo('cursos')) {
-    $('#chipsCursos').innerHTML = '';
-    $('#gridCursos').innerHTML = paywallHtml('cursos');
-    return;
-  }
+  /* La formación es libre: el catálogo público no requiere suscripción */
   renderChipsCursos();
 
   const lista = cursosEfectivos().filter((c) => state.filtroCursos === 'todos' || c.tipo === state.filtroCursos);
@@ -1403,7 +1396,7 @@ function renderCursos() {
         <div class="curso-banda" style="background:${ct.color}"></div>
         <div class="curso-cuerpo">
           <div class="curso-card-top">
-            <span class="badge-curso" style="background:${ct.color}1c;color:${ct.color === '#F5A800' ? '#8A5D00' : ct.color}"><i class="fa-solid ${ct.icono}"></i> ${ct.label}</span>
+            <span class="badge-curso" style="background:${ct.color}1c;color:${ct.texto}"><i class="fa-solid ${ct.icono}"></i> ${ct.label}</span>
             ${c.destacado ? '<span class="tag-destacado"><i class="fa-solid fa-star"></i> Destacado</span>' : ''}
             ${inscrito ? '<span class="inscrito-pill"><i class="fa-solid fa-check"></i> Inscrito</span>' : ''}
           </div>
@@ -1478,10 +1471,10 @@ function renderAdminCursos() {
   const categorias = new Set(cursos.map((c) => c.tipo));
 
   $('#adminCursosStats').innerHTML = `
-    ${kpiCard('amarillo', 'fa-graduation-cap', cursos.length, 'Cursos publicados')}
-    ${kpiCard('azul', 'fa-layer-group', categorias.size, 'Categorías con contenido')}
-    ${kpiCard('tinta', 'fa-users', fmtNum(totalInscritos), 'Inscripciones totales')}
-    ${kpiCard('rojo', 'fa-chair', fmtNum(totalCupos), 'Plazas ofertadas')}
+    ${kpiCard('amarillo', 'fa-graduation-cap', cursos.length, 'Cursos')}
+    ${kpiCard('azul', 'fa-layer-group', categorias.size, 'Categorías')}
+    ${kpiCard('tinta', 'fa-users', fmtNum(totalInscritos), 'Inscripciones')}
+    ${kpiCard('rojo', 'fa-chair', fmtNum(totalCupos), 'Plazas')}
   `;
 
   if (!cursos.length) {
@@ -1504,7 +1497,7 @@ function renderAdminCursos() {
           <strong>${esc(c.titulo)}</strong>
           <div class="admin-curso-sub"><i class="fa-solid fa-chalkboard-user"></i> ${esc(c.docente || '—')}${esNuevo ? ' · <span class="pill-estado activo">creado por el admin</span>' : ''}</div>
         </td>
-        <td><span class="badge-curso" style="background:${ct.color}1c;color:${ct.color === '#F5A800' ? '#8A5D00' : ct.color}"><i class="fa-solid ${ct.icono}"></i> ${ct.label}</span></td>
+        <td><span class="badge-curso" style="background:${ct.color}1c;color:${ct.texto}"><i class="fa-solid ${ct.icono}"></i> ${ct.label}</span></td>
         <td>${esc(c.modalidad)}<div class="admin-curso-sub">Nivel ${esc(c.nivel)}</div></td>
         <td class="num">${c.duracion} h</td>
         <td>${esc(c.inicio)}</td>
@@ -1529,7 +1522,7 @@ function renderAdminCursos() {
     <div class="panel">
       <div class="panel-titulo">
         <h3><i class="fa-solid fa-list-check icono-azul"></i> Catálogo de cursos</h3>
-        <span class="nota">${cursos.length} cursos · los cambios se reflejan al instante en la vista pública</span>
+        <span class="nota">${cursos.length} cursos · cambios al instante en la vista pública</span>
       </div>
       <div class="tabla-scroll">
         <table class="tabla">
@@ -1714,7 +1707,7 @@ function paywallHtml(moduloId) {
     <div class="paywall">
       <span class="paywall-ic"><i class="fa-solid fa-lock"></i></span>
       <h3>«${m.nombre}» es un módulo aparte</h3>
-      <p>${m.tagline} El mapa es el núcleo común de EcoPuntos; esta capacidad se contrata por separado y se activa al instante en la demo.</p>
+      <p>${m.tagline} Se contrata por separado y se activa al instante en la demo.</p>
       <ul>${m.incluye.map((f) => `<li><i class="fa-solid fa-check icono-azul"></i> ${esc(f)}</li>`).join('')}</ul>
       <div class="paywall-precio">${fmtCUP(m.precio)} <small>/ mes</small></div>
       <button class="btn btn-amarillo" onclick="__app.contratarModulo('${m.id}')"><i class="fa-solid fa-bolt"></i> Contratar módulo (demo)</button>
@@ -1774,26 +1767,26 @@ function renderInversion() {
 
   $('#inversionContenido').innerHTML = `
     <div class="admin-kpis" style="margin-top:14px">
-      ${kpiCard('azul', 'fa-handshake', INVERSIONES.length, 'Lugares habilitados')}
-      ${kpiCard('amarillo', 'fa-door-open', disponibles, 'Disponibles ahora')}
+      ${kpiCard('azul', 'fa-handshake', INVERSIONES.length, 'Lugares')}
+      ${kpiCard('amarillo', 'fa-door-open', disponibles, 'Disponibles')}
       ${kpiCard('tinta', 'fa-sack-dollar', 'USD ' + fmtNum(potencial) + ' M', 'Potencial máximo')}
-      ${kpiCard('rojo', 'fa-layer-group', sectores.size, 'Sectores cubiertos')}
+      ${kpiCard('rojo', 'fa-layer-group', sectores.size, 'Sectores')}
     </div>
     <div class="inv-grid">${tarjetas}</div>
-    <div class="inv-nota-demo"><span class="nota"><i class="fa-solid fa-circle-info"></i> Lugares, montos y contactos son datos de ejemplo del prototipo.</span></div>
+    <div class="inv-nota-demo"><span class="nota"><i class="fa-solid fa-circle-info"></i> Datos de ejemplo del prototipo.</span></div>
   `;
 }
 
 function popupHtmlInversion(p) {
   const t = TIPOS[p.sector];
   return `
-    <div class="popup-head"><span class="dot" style="background:#14498F"></span>${esc(p.nombre)}</div>
+    <div class="popup-head"><span class="dot" style="background:#1E3A8A"></span>${esc(p.nombre)}</div>
     <div class="popup-sub">Inversión extranjera · ${esc(p.provincia)}</div>
     <div class="popup-tags">
       <span class="badge-tipo ${p.sector}"><i class="fa-solid ${t.icono}"></i> ${t.label}</span>
       <span class="pill-inv ${p.estado}">${estadoInversionLabel(p.estado)}</span>
     </div>
-    <div class="popup-tarifa"><strong>${fmtMontoInversion(p)}</strong> · contacto directo disponible</div>
+    <div class="popup-tarifa"><strong>${fmtMontoInversion(p)}</strong> · contacto disponible</div>
     <button class="btn btn-azul btn-mini" style="width:100%;justify-content:center" onclick="__app.verDetalleInversion('${p.id}')">Ver ficha y contacto</button>
   `;
 }
@@ -1810,7 +1803,7 @@ function verDetalleInversion(id) {
       <div class="det-tags">
         <span class="badge-tipo ${p.sector}"><i class="fa-solid ${t.icono}"></i> ${t.label}</span>
         <span class="pill-inv ${p.estado}">${estadoInversionLabel(p.estado)}</span>
-        <span class="badge-tipo" style="background:#E8F0FB;color:#14498F"><i class="fa-solid fa-globe"></i> Habilitado para inversión extranjera</span>
+        <span class="badge-tipo" style="background:#E8F0FE;color:#1D4ED8"><i class="fa-solid fa-globe"></i> Habilitado para inversión extranjera</span>
       </div>
       <div class="det-titulo">${esc(p.nombre)}</div>
       <div class="det-sub"><i class="fa-solid fa-location-dot"></i> ${esc(p.provincia)} · <strong>${fmtMontoInversion(p)}</strong> de inversión estimada</div>
@@ -1838,7 +1831,7 @@ function verDetalleInversion(id) {
       <a class="btn btn-outline" href="${enlace}" target="_blank" rel="noopener"><i class="fa-solid fa-diamond-turn-right"></i> Cómo llegar</a>
       <button class="btn btn-azul" onclick="__app.irAInversion('${p.id}')"><i class="fa-solid fa-map-location-dot"></i> Ver en el mapa</button>
     </div>
-    <div class="nota" style="margin-top:10px"><i class="fa-solid fa-circle-info"></i> Datos de ejemplo para el prototipo; los correos y teléfonos son ficticios.</div>
+    <div class="nota" style="margin-top:10px"><i class="fa-solid fa-circle-info"></i> Datos de ejemplo; correos y teléfonos ficticios.</div>
   `;
   abrirModal('#modalInversion');
 }
@@ -1880,14 +1873,14 @@ function renderModulos() {
   const tarjetas = MODULOS.map((m) => {
     const activo = moduloActivo(m.id);
     const estadoClase = m.base ? 'base' : activo ? 'si' : 'no';
-    const estadoTexto = m.base ? 'Núcleo común' : activo ? 'Contratado' : 'No contratado';
+    const estadoTexto = m.base ? 'Incluido' : activo ? 'Contratado' : 'Sin contratar';
     const requisito = m.requiere
       ? `<span class="mod-requisito"><i class="fa-solid fa-link"></i> Requiere «${MODULOS.find((x) => x.id === m.requiere).nombre}»</span>`
       : '<span class="mod-requisito">Sin requisitos</span>';
 
     let pie;
     if (m.base) {
-      pie = `<button class="btn btn-outline btn-mini" disabled><i class="fa-solid fa-infinity"></i> Incluido siempre</button>`;
+      pie = `<button class="btn btn-outline btn-mini" disabled><i class="fa-solid fa-infinity"></i> Incluido</button>`;
     } else if (activo) {
       pie = `
         <button class="btn btn-azul btn-mini" onclick="__app.explorarModulo('${m.id}')"><i class="fa-solid fa-eye"></i> Abrir</button>
@@ -1919,8 +1912,8 @@ function renderModulos() {
   $('#modNotaSesion').innerHTML = state.modo === 'pro'
     ? `<i class="fa-solid fa-id-card-clip"></i> Sesión Pro · ${esc(USUARIO_PRO.nombre)}`
     : state.modo === 'admin'
-      ? '<i class="fa-solid fa-circle-info"></i> La contratación de módulos la realiza el cliente (usuario Pro).'
-      : '<i class="fa-solid fa-circle-info"></i> Inicia sesión como Pro para operar con tus módulos contratados.';
+      ? '<i class="fa-solid fa-circle-info"></i> La contratación la realiza el usuario Pro.'
+      : '<i class="fa-solid fa-circle-info"></i> Inicia sesión como Pro para gestionar tus módulos.';
 }
 
 function contratarModulo(id) {
@@ -2008,10 +2001,10 @@ function renderLanding() {
   const provincias = new Set(PUNTOS.map((p) => p.provincia));
 
   $('#landStats').innerHTML = `
-    ${statCard('amarillo', 'fa-location-dot', PUNTOS.length, 'Puntos de energía demo')}
-    ${statCard('rojo', 'fa-map', provincias.size, 'Provincias cubiertas')}
-    ${statCard('azul', 'fa-graduation-cap', cursosEfectivos().length, 'Cursos de formación')}
-    ${statCard('tinta', 'fa-handshake', INVERSIONES.length, 'Lugares para invertir')}
+    ${statCard('amarillo', 'fa-location-dot', PUNTOS.length, 'Puntos demo')}
+    ${statCard('rojo', 'fa-map', provincias.size, 'Provincias')}
+    ${statCard('azul', 'fa-graduation-cap', cursosEfectivos().length, 'Cursos')}
+    ${statCard('tinta', 'fa-handshake', INVERSIONES.length, 'Inversión')}
   `;
 
   $('#landMods').innerHTML = MODULOS.map((m) => `
@@ -2021,7 +2014,7 @@ function renderLanding() {
       <p>${m.tagline}</p>
       <ul>${m.incluye.map((f) => `<li><i class="fa-solid fa-check"></i>${esc(f)}</li>`).join('')}</ul>
       <div class="land-mod-pie">
-        <span>${m.base ? 'Incluido siempre' : fmtCUP(m.precio) + ' / mes'}</span>
+        <span>${m.base ? 'Incluido' : fmtCUP(m.precio) + ' / mes'}</span>
         <i class="fa-solid fa-arrow-right"></i>
       </div>
     </div>
@@ -2079,7 +2072,6 @@ window.__app = {
   abrirModalRol,
   explorarModulo: (id) => {
     if (id === 'mapa') showView('mapa');
-    else if (id === 'cursos') showView('cursos');
     else if (id === 'inversion') showView('inversion');
     /* Publicación, gestión y reportes se abren desde «Mis puntos» */
     else if (state.modo === 'pro') showView('mis-puntos');
